@@ -148,10 +148,10 @@ def do_dft_gpu(
     mf.xc = xc
     mf.max_cycle = scf_cycles
     mf.conv_tol = 1e-6
-    mf = mf.PCM()
-    mf.with_solvent.method = "COSMO"
     if density_fit:
         mf = mf.density_fit()
+    mf = mf.PCM()
+    mf.with_solvent.method = "COSMO"
 
     mf.kernel()
 
@@ -188,10 +188,10 @@ def do_dft_cpu(
     mf.xc = xc
     mf.max_cycle = scf_cycles
     mf.conv_tol = 1e-6
-    mf = mf.PCM()
-    mf.with_solvent.method = "COSMO"
     if density_fit:
         mf = mf.density_fit()
+    mf = mf.PCM()
+    mf.with_solvent.method = "COSMO"
 
     mf.kernel()
 
