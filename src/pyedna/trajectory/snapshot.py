@@ -13,6 +13,7 @@ from .structure import (
     infer_dye_charge,
     load_attachment_info,
     optimize_cap_geometry,
+    truncate_qm_atoms,
 )
 
 
@@ -106,3 +107,21 @@ class Trajectory:
             coordinates=coordinates,
             molecule=mol,
         )
+
+    def get_truncated_qm_molecule(self, frame, initial_residue, dye, cap_type,
+                                  truncation, basis="6-31g", spin=0):
+        info = self.get_attachment_info(initial_residue)
+        if dye != info["dye"]:
+            raise ValueError(f"Dye mismatch at residue {initial_residue}: {dye} != {info['dye']}")
+        atoms = self.extract_residue(frame, info["amber_residue"])
+        mol_atoms, truncation_caps = truncate_qm_atoms(atoms, truncation, info["attach_atoms"])
+        for name in info["attach_atoms"]:
+            selected = atoms.select_atoms(f"name {name}")
+            if len(selected) != 1:
+                raise ValueError(f"Expected one atom named {name}, found {len(selected)}")
+            attachment = selected[0]
+            external = get_external_neighbor(attachment)
+            mol_atoms.extend(build_cap(attachment.position, external.position, cap_type))
+        mol_atoms.extend(truncation_caps)
+        return gto.M(atom=mol_atoms, basis=basis, charge=truncation["fragment"]["charge"],
+                     spin=spin, unit="Angstrom")

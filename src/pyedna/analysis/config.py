@@ -184,6 +184,8 @@ def _validate_attachments(config):
                 f"Unsupported cap '{item.get('cap')}' for residue {item['residue']}; use H or CH3"
             )
         item["cap"] = cap
+        if not isinstance(item.get("qm_truncation", False), bool):
+            raise TypeError(f"[[attachments]] block {index} qm_truncation must be true or false")
         residues.append(item["residue"])
 
     duplicates = sorted({residue for residue in residues if residues.count(residue) > 1})

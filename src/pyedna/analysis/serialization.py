@@ -170,15 +170,17 @@ def build_quantum_interactions_schema(config, units):
         method = interaction.get("method", "tdm")
         coupling_type = interaction.get("coupling_type", "electronic")
         state_pairs = interaction.get("state_pairs", [[0, 0]])
+        outputs = ["coupling cJ", "coupling cK", "coupling V_C"]
 
         for state_pair in state_pairs:
-            columns.append(
-                _column(
-                    f"{prefix}.{_state_pair_name(state_pair)}.coupling",
-                    "scalar",
-                    units=units["coupling"],
+            for name in outputs:
+                columns.append(
+                    _column(
+                        f"{prefix}.{_state_pair_name(state_pair)}.{name}",
+                        "scalar",
+                        units=units["coupling"],
+                    )
                 )
-            )
 
         metadata.append({
             "id": f"{prefix}.{interaction_type}",
@@ -187,7 +189,7 @@ def build_quantum_interactions_schema(config, units):
             "method": method,
             "state_pairs": [list(pair) for pair in state_pairs],
             "coupling_type": coupling_type,
-            "outputs": ["coupling"],
+            "outputs": outputs,
         })
 
     return ResultSchema(columns=columns, metadata=metadata)
@@ -221,7 +223,10 @@ def family_row(family, schema, frame, results, units):
             prefix = _interaction_prefix(result.groups)
             state = _state_pair_name(result.state_pair or [0, 0])
             for name, value in converted.items():
-                values[f"{prefix}.{state}.{name}"] = to_json_value(value)
+                column = f"{prefix}.{state}.{name}"
+                if column not in values:
+                    raise ValueError(f"Unexpected quantum_interactions result column: {column}")
+                values[column] = to_json_value(value)
     else:
         raise ValueError(f"Unsupported result family: {family}")
 

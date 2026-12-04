@@ -26,3 +26,4 @@ __pycache__/
 tests/*
 !tests/test_classical_geometry.py
 !tests/test_dye_dihedrals.py
+!tests/test_qm_truncation.py

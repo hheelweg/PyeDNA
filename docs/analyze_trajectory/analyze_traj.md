@@ -200,8 +200,11 @@ frame_stride = 1
 | `dye` | required | none | Dye name used to load `<libraries.dye_dir>/<dye>/gaff2/<dye>.mol2` and `<libraries.dye_dir>/<dye>/<dye>.attach`. |
 | `residue` | required | none | Unique attachment residue identifier. Groups reference attachments by this integer. |
 | `cap` | optional | `"H"` | Cap used when cutting the dye from the trajectory. Supported values are `"H"` and `"CH3"`; normalized to uppercase. |
+| `qm_truncation` | optional | `false` | Apply the dye library's `qm_truncation.toml` to the QM molecule only. Requires `optimize_caps = false`. |
 
 Duplicate attachment residues are not allowed.
+
+For example, add `qm_truncation = true` to each `[[attachments]]` block to truncate that attachment in quantum jobs. The file `<libraries.dye_dir>/<dye>/qm_truncation.toml` must define `[fragment]` with integer `charge` and one or more `[[truncations]]` tables with `remove_atoms`, `cap_atom`, `direction_atom`, and `bond_length` in Å. Each direction atom must be removed and bonded to its retained cap atom; every bond crossing the removal boundary must be declared. A hydrogen is placed along each original bond at the specified length. Retained coordinates and added caps are not optimized. The original attachment-capped molecules remain in use for classical analysis. The applied definitions are stored in `manifest.json`. A `[[quantum]]` job's explicit `charge` or `spin` overrides the group value, including the fragment charge.
 
 When the trajectory comes from the structure and MD workflows, the `pyedna structure finalize` stage writes `resid_mapping.json` in the working directory. That file records how the `residue` values specified in `structure.toml` under `[[attachments]]` map onto the final Amber residue numbering after each DNA residue is replaced by dye/linker residues. Use this mapping when deciding which attachment residues to list in `traj.toml`.
 
@@ -416,7 +419,7 @@ Outputs include:
 - `classical.jsonl`: one JSON array per analyzed frame. The array columns are defined by `manifest.json` and aggregate all requested `[[classical]]` group outputs for that frame, such as `donor.center_of_geometry` or `donor.plane_rmsd`.
 - `quantum.jsonl`: one JSON array per analyzed frame. The schema can include scalar, array, or object columns such as `donor.excited_state_energies`, `donor.transition_dipoles`, or structured fragment summaries. Static quantum request metadata is stored in `manifest.json`; runtime-static molecule metadata such as `atom_count`, `charge`, and `spin` is added to manifest runtime metadata when available.
 - `classical_interactions.jsonl`: one JSON array per analyzed frame. The array aggregates all requested classical interaction outputs, such as `donor.acceptor.distance`, `donor.acceptor.axis_angle`, `donor.acceptor.plane_angle`, `donor.acceptor.kappa`, and `donor.acceptor.kappa_squared`.
-- `quantum_interactions.jsonl`: one JSON array per analyzed frame. Coupling columns are keyed by groups and state pair, for example `donor.acceptor.state_0_0.coupling`.
+- `quantum_interactions.jsonl`: one JSON array per analyzed frame. Each requested state pair has three coupling columns, for example `donor.acceptor.state_0_0.coupling cJ`, `donor.acceptor.state_0_0.coupling cK`, and `donor.acceptor.state_0_0.coupling V_C`, in the configured coupling units. Older runs retain their original manifest-defined columns when loaded.
 
 The `.jsonl` files use JSON Lines format: each line is an independently readable JSON array. Each row has the same number and order of cells as the corresponding schema in `manifest.json`. Cell values may be scalars, nested arrays, structured objects, or `null` when a value is absent for that frame.
 

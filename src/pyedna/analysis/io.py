@@ -258,6 +258,9 @@ def write_manifest(config, run, trajectories=None):
         ],
     }
 
+    if config.get("_qm_truncations"):
+        manifest["qm_truncations"] = config["_qm_truncations"]
+
     with run.manifest_file.open("w") as f:
         json.dump(manifest, f, indent=2)
 
