@@ -241,6 +241,8 @@ Groups are built by combining the capped snapshot molecules for the listed attac
 | `gpu`, `density_fit`, `tda`, `singlet` | optional | backend-specific defaults | Boolean quantum settings. `gpu` is deprecated; CPU/GPU execution is selected from visible runtime resources. |
 | `scf_cycles`, `verbosity` | optional | backend-specific defaults | Integer quantum settings. |
 
+`opa` and `orbital_participation` report one normalized fragment-by-fragment matrix per state, with the hole fragment on the first axis and the electron fragment on the second. Each cell is the squared norm of that fragment block of the Löwdin-orthogonalized AO transition density, `S^(1/2) T S^(1/2)`, divided by its total squared norm. Diagonal cells describe local excitation and off-diagonal cells describe charge-transfer character. Fragment order follows the group's attachment order. This requires a restricted singlet TDA calculation (`tda = true`, `singlet = true`, `spin = 0`); saving the TDM is not required. These weights have a different numerical meaning from OPA results in earlier versions, which used individual orbital populations and omitted interference between transitions.
+
 Values in `[qm_defaults]` are copied into each `[[quantum]]` job unless that job sets the field directly. `optimize_caps` is also accepted here as a trajectory construction default, but is not copied into individual `[[quantum]]` jobs. Legacy `[quantum_defaults]` is still accepted as an alias, but do not define both tables in one config.
 
 ### `[qm_defaults]`

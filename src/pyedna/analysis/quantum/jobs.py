@@ -198,6 +198,8 @@ def _run_quantum_payload(job, group_payload, frame, device="cpu", worker=False):
     method = job["method"]
     molecule_input = group_payload["atoms"]
     dft_settings = _dft_settings(job, group_payload)
+    if method == "tddft":
+        _validate_fragment_outputs(job, group_payload)
 
     dft_result = backend.run_dft(
         molecule_input,
@@ -208,7 +210,6 @@ def _run_quantum_payload(job, group_payload, frame, device="cpu", worker=False):
 
     tddft = {}
     if method == "tddft":
-        _validate_fragment_outputs(job, group_payload)
         quantum_dict = _tddft_output_flags(job.get("outputs", DEFAULT_TDDFT_OUTPUTS))
         state_ids = _state_ids(job)
         tddft = backend.run_tddft(
@@ -380,12 +381,12 @@ def _validate_fragment_outputs(job, group_payload):
     if "opa" not in outputs and "orbital_participation" not in outputs:
         return
 
-    fragments = group_payload.get("fragments", [])
-    if len(fragments) != 2:
-        raise ValueError(
-            f"OPA for group '{job['group']}' requires exactly two fragments. "
-            "Use a [[groups]] block with exactly two attachment residues."
-        )
+    if not job.get("tda", True) or not job.get("singlet", True):
+        raise ValueError("OPA requires restricted singlet TDA")
+    if job.get("spin", group_payload.get("spin", 0)) != 0:
+        raise ValueError("OPA requires a restricted singlet reference with spin 0")
+    if not group_payload.get("fragments"):
+        raise ValueError(f"OPA for group '{job['group']}' requires fragments")
 
 
 def _fragment_indices(group_payload):

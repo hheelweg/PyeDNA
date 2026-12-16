@@ -304,6 +304,9 @@ def _validate_quantum(config, group_names):
         for int_key in ("charge", "spin"):
             if int_key in job and not isinstance(job[int_key], int):
                 raise TypeError(f"[[quantum]] block {index} {int_key} must be an integer")
+        if {"opa", "orbital_participation"}.intersection(job["outputs"]):
+            if method != "tddft" or not job.get("tda", True) or not job.get("singlet", True) or job.get("spin", 0) != 0:
+                raise ValueError(f"[[quantum]] block {index} OPA requires restricted singlet TDA")
 
 
 def _validate_classical(config, group_names):
