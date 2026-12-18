@@ -451,6 +451,12 @@ def quantum_result_record(result, units=None):
     if result.tddft:
         record["tddft"] = _filtered_tddft_outputs(result, units=merged_units(units))
 
+    if getattr(result, "ground_state", None):
+        record["ground_state"] = {
+            name: _to_json_value(_convert_quantum_output(name, value, merged_units(units)))
+            for name, value in result.ground_state.items()
+        }
+
     return record
 
 
@@ -461,7 +467,7 @@ def interaction_result_record(result, units=None):
 
 
 def quantum_interaction_result_record(result, units=None):
-    return {
+    record = {
         "frame": result.frame,
         "type": result.type,
         "method": result.method,
@@ -469,6 +475,9 @@ def quantum_interaction_result_record(result, units=None):
         "state_pair": result.state_pair,
         "values": _convert_quantum_interaction_values(result, merged_units(units)),
     }
+    if result.type == "transfer_integrals":
+        record.update({"reference_group": result.reference_group, "orbital_pair": result.orbital_pair})
+    return record
 
 
 def classical_interaction_result_record(result, units=None):
@@ -755,7 +764,7 @@ def _is_scalar_list(value):
 
 
 def _filtered_tddft_outputs(result, units=None):
-    requested = result.write_outputs or list(result.tddft)
+    requested = result.write_outputs if result.write_outputs is not None else list(result.tddft)
     output = {}
 
     for name in requested:
@@ -769,13 +778,15 @@ def _filtered_tddft_outputs(result, units=None):
 
 
 def _convert_quantum_output(name, value, units):
-    if name == "excited_state_energies":
+    if name in {"excited_state_energies", "ground_state_energy", "orbital_energies"}:
         return _scale_value(value, energy_factor(units["energy"]))
     return value
 
 
 def _convert_quantum_interaction_values(result, units):
     values = _to_json_value(result.values)
+    if result.type == "transfer_integrals":
+        return _scale_matching_keys(values, ("projected_fock", "transfer_integral"), energy_factor(units["coupling"]))
     if result.type != "coupling":
         return values
     return _scale_matching_keys(values, ("coupling",), energy_factor(units["coupling"]))

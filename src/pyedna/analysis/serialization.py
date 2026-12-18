@@ -141,7 +141,7 @@ def build_quantum_schema(config, units):
                 )
                 result_outputs.append(name)
 
-        metadata.append({
+        entry = {
             "id": group,
             "group": group,
             "method": job.get("method"),
@@ -154,7 +154,14 @@ def build_quantum_schema(config, units):
             "spin": job.get("spin"),
             "write_outputs": outputs,
             "outputs": result_outputs,
-        })
+        }
+        if any(name in outputs for name in ("ground_state_energy", "orbital_energies", "orbital_occupations")):
+            entry["ground_state_conventions"] = {
+                "ground_state_energy": "converged total SCF energy including solvent",
+                "orbital_energies": "canonical molecular orbital energies in backend order",
+                "orbital_occupations": "electron occupations in corresponding orbital order",
+            }
+        metadata.append(entry)
 
     return ResultSchema(columns=columns, metadata=metadata)
 
@@ -167,6 +174,20 @@ def build_quantum_interactions_schema(config, units):
         groups = interaction["groups"]
         prefix = _interaction_prefix(groups)
         interaction_type = interaction["type"]
+        if interaction_type == "transfer_integrals":
+            reference = interaction["reference_group"]
+            outputs = ["orbital_overlap", "projected_fock", "transfer_integral", "projected_overlap"]
+            for pair in interaction["orbital_pairs"]:
+                pair_prefix = _transfer_prefix(groups, reference, pair)
+                for name in outputs:
+                    is_matrix = name in ("projected_fock", "projected_overlap")
+                    columns.append(_column(f"{pair_prefix}.{name}", "array" if is_matrix else "scalar",
+                                           shape=[2, 2] if is_matrix else None,
+                                           units=units["coupling"] if name in ("projected_fock", "transfer_integral") else None))
+            metadata.append({"id": f"{prefix}.{reference}.transfer_integrals", "type": interaction_type,
+                             "groups": list(groups), "reference_group": reference, "method": "fock",
+                             "orbital_pairs": [list(pair) for pair in interaction["orbital_pairs"]], "outputs": outputs})
+            continue
         method = interaction.get("method", "tdm")
         coupling_type = interaction.get("coupling_type", "electronic")
         state_pairs = interaction.get("state_pairs", [[0, 0]])
@@ -215,15 +236,20 @@ def family_row(family, schema, frame, results, units):
     elif family == "quantum":
         for result in results:
             converted = filtered_tddft_outputs(result, units=units)
+            for name, value in getattr(result, "ground_state", {}).items():
+                converted[name] = convert_quantum_output(name, value, units)
             for name, value in converted.items():
                 values[f"{result.group}.{name}"] = to_json_value(value)
     elif family == "quantum_interactions":
         for result in results:
             converted = convert_quantum_interaction_values(result, units)
             prefix = _interaction_prefix(result.groups)
-            state = _state_pair_name(result.state_pair or [0, 0])
+            if result.type == "transfer_integrals":
+                prefix = _transfer_prefix(result.groups, result.reference_group, result.orbital_pair)
+            else:
+                prefix = f"{prefix}.{_state_pair_name(result.state_pair or [0, 0])}"
             for name, value in converted.items():
-                column = f"{prefix}.{state}.{name}"
+                column = f"{prefix}.{name}"
                 if column not in values:
                     raise ValueError(f"Unexpected quantum_interactions result column: {column}")
                 values[column] = to_json_value(value)
@@ -346,6 +372,12 @@ def _quantum_output_columns(output, units):
 
 
 def _quantum_output_descriptor(name, units):
+    if name == "ground_state_energy":
+        return "scalar", None, units["energy"]
+    if name == "orbital_energies":
+        return "array", None, units["energy"]
+    if name == "orbital_occupations":
+        return "array", None, None
     if name == "excited_state_energies":
         return "array", None, units["energy"]
     if name in {"oscillator_strengths"}:
@@ -366,7 +398,7 @@ def _quantum_output_descriptor(name, units):
 
 
 def filtered_tddft_outputs(result, units=None):
-    requested = result.write_outputs or list(result.tddft)
+    requested = result.write_outputs if result.write_outputs is not None else list(result.tddft)
     output = {}
 
     for name in requested:
@@ -380,13 +412,15 @@ def filtered_tddft_outputs(result, units=None):
 
 
 def convert_quantum_output(name, value, units):
-    if name == "excited_state_energies":
+    if name in {"excited_state_energies", "ground_state_energy", "orbital_energies"}:
         return scale_value(value, energy_factor(units["energy"]))
     return value
 
 
 def convert_quantum_interaction_values(result, units):
     values = to_json_value(result.values)
+    if result.type == "transfer_integrals":
+        return scale_matching_keys(values, ("projected_fock", "transfer_integral"), energy_factor(units["coupling"]))
     if result.type != "coupling":
         return values
     return scale_matching_keys(values, ("coupling",), energy_factor(units["coupling"]))
@@ -494,6 +528,10 @@ def public_output_name(key, requested_name):
 
 def _interaction_prefix(groups):
     return ".".join(groups)
+
+
+def _transfer_prefix(groups, reference, pair):
+    return f"{_interaction_prefix(groups)}.{reference}.orbitals_{pair[0]}_{pair[1]}"
 
 
 def _state_pair_name(state_pair):

@@ -237,9 +237,11 @@ Groups are built by combining the capped snapshot molecules for the listed attac
 | `spin` | optional | backend default | Integer spin. |
 | `nstates` | optional | backend default | Positive integer number of states. |
 | `state_ids` | optional | backend default | Contiguous zero-based state IDs such as `[0, 1, 2]`. |
-| `outputs` | optional | `[]` | Supported outputs include `energies`, `excited_state_energies`, `excitation_energies`, `oscillator_strengths`, `transition_dipoles`, `transition_quadrupoles`, `transition_density_matrices`, `tdm`, `strongest_state`, `mulliken`, `mulliken_populations`, `mulliken_charges`, `opa`, and `orbital_participation`. |
+| `outputs` | optional | `[]` | Supported outputs include `ground_state_energy`, `orbital_energies`, `orbital_occupations`, `energies`, `excited_state_energies`, `excitation_energies`, `oscillator_strengths`, `transition_dipoles`, `transition_quadrupoles`, `transition_density_matrices`, `tdm`, `strongest_state`, `mulliken`, `mulliken_populations`, `mulliken_charges`, `opa`, and `orbital_participation`. |
 | `gpu`, `density_fit`, `tda`, `singlet` | optional | backend-specific defaults | Boolean quantum settings. `gpu` is deprecated; CPU/GPU execution is selected from visible runtime resources. |
 | `scf_cycles`, `verbosity` | optional | backend-specific defaults | Integer quantum settings. |
+
+`ground_state_energy` is the converged total SCF energy, including the configured solvent contribution. `orbital_energies` contains all canonical orbital energies in backend order, and `orbital_occupations` gives the corresponding electron occupations. Both energies use `[analysis.units].energy`; occupations are dimensionless. These outputs are available for `dft` and `tddft`; the latter reuses its ground-state calculation. Open-shell ground-state outputs currently require a CPU `dft` job; their orbital arrays contain separate alpha and beta entries. MO coefficients and AO matrices are not written by default.
 
 `opa` and `orbital_participation` report one normalized fragment-by-fragment matrix per state, with the hole fragment on the first axis and the electron fragment on the second. Each cell is the squared norm of that fragment block of the Löwdin-orthogonalized AO transition density, `S^(1/2) T S^(1/2)`, divided by its total squared norm. Diagonal cells describe local excitation and off-diagonal cells describe charge-transfer character. Fragment order follows the group's attachment order. This requires a restricted singlet TDA calculation (`tda = true`, `singlet = true`, `spin = 0`); saving the TDM is not required. These weights have a different numerical meaning from OPA results in earlier versions, which used individual orbital populations and omitted interference between transitions.
 
@@ -273,8 +275,24 @@ Interactions are quantities computed between two groups, such as a distance betw
 | `[[classical_interactions]]` | `"orientation_factor"` | exactly two `groups`; each group must contain exactly one attachment | `method = "center_of_geometry"` or `"center_of_mass"` |
 | `[[classical_interactions]]` | `"plane_angle"` | exactly two `groups`; each group must contain exactly one attachment | `method = "plane"` |
 | `[[quantum_interactions]]` | `"coupling"` | exactly two `groups` or at least two `attachments` | `method = "tdm"`, `state_pairs`, `coupling_type = "electronic"`, `"cJ"`, or `"cK"` |
+| `[[quantum_interactions]]` | `"transfer_integrals"` | exactly two `groups`, `reference_group`, `orbital_pairs` | `method = "fock"` |
 
 Interactions must define exactly one of `groups` or `attachments`. `axis_angle`, `orientation_factor`, and `plane_angle` currently support `groups` only, and each referenced group must contain exactly one dye attachment. `plane_deviation` has the same one-attachment group restriction under `[[classical]]`. Coupling interactions can request state pairs containing non-negative integers or `"strongest"`.
+
+For fragment-orbital transfer integrals, define a quantum job for each fragment and one for their combined reference group. The fragment groups must have disjoint attachments and the reference must contain exactly their union. The jobs may independently use `dft` or `tddft` and must use matching basis, functional, density-fitting and solvent settings. Only converged, real, restricted closed-shell PySCF calculations are supported. For example, after defining groups `A`, `B`, and their union `AB`, and a quantum job for each:
+
+```toml
+[[quantum_interactions]]
+type = "transfer_integrals"
+method = "fock"
+groups = ["A", "B"]
+reference_group = "AB"
+orbital_pairs = [["HOMO", "HOMO"], ["LUMO", "LUMO"]]
+```
+
+Selectors `HOMO`, `LUMO`, `HOMO-n`, and `LUMO+n` select occupied and virtual orbitals by energy (`n` is a positive integer). Geometry, attachment membership, and AO basis are checked against the reference, including QM truncation. The two selected fragment orbitals are embedded in the reference AO basis to give `C`. PyeDNA forms `F_frag = C† F_joint C` and `S_frag = C† S_joint C`, then reports `t = (S_frag^(-1/2) F_frag S_frag^(-1/2))[0,1]`. The joint Fock operator includes the reference system's COSMO solvent potential. The saved `orbital_overlap` is `S_frag[0,1]`; `projected_fock` and `projected_overlap` are the 2×2 `F_frag` and `S_frag` matrices; and `transfer_integral` is `t`. The Fock matrix and transfer integral use `[analysis.units].coupling`. The manifest records the reference, selectors, units and column order; the full AO matrices and MO coefficients are not saved.
+
+The HOMO–HOMO value is the electronic matrix element and is not negated for a hole Hamiltonian. Orbital phases are arbitrary: a sign change of either orbital changes the sign of the transfer integral. Do not compare signs across frames or combine them with signed excitonic couplings without a consistent phase convention; nearly degenerate orbitals may also rotate within their subspace. Fragment and reference solvent cavities differ even when their solvent settings match.
 
 For geometry-dependent analyses such as `axis_angle`, `orientation_factor`, `plane_deviation`, and `plane_angle`, each dye-library entry must manually define optional geometry metadata when the analysis is requested:
 
@@ -421,7 +439,7 @@ Outputs include:
 - `classical.jsonl`: one JSON array per analyzed frame. The array columns are defined by `manifest.json` and aggregate all requested `[[classical]]` group outputs for that frame, such as `donor.center_of_geometry` or `donor.plane_rmsd`.
 - `quantum.jsonl`: one JSON array per analyzed frame. The schema can include scalar, array, or object columns such as `donor.excited_state_energies`, `donor.transition_dipoles`, or structured fragment summaries. Static quantum request metadata is stored in `manifest.json`; runtime-static molecule metadata such as `atom_count`, `charge`, and `spin` is added to manifest runtime metadata when available.
 - `classical_interactions.jsonl`: one JSON array per analyzed frame. The array aggregates all requested classical interaction outputs, such as `donor.acceptor.distance`, `donor.acceptor.axis_angle`, `donor.acceptor.plane_angle`, `donor.acceptor.kappa`, and `donor.acceptor.kappa_squared`.
-- `quantum_interactions.jsonl`: one JSON array per analyzed frame. Each requested state pair has three coupling columns, for example `donor.acceptor.state_0_0.coupling cJ`, `donor.acceptor.state_0_0.coupling cK`, and `donor.acceptor.state_0_0.coupling V_C`, in the configured coupling units. Older runs retain their original manifest-defined columns when loaded.
+- `quantum_interactions.jsonl`: one JSON array per analyzed frame. Each requested state pair has three coupling columns, for example `donor.acceptor.state_0_0.coupling cJ`, `donor.acceptor.state_0_0.coupling cK`, and `donor.acceptor.state_0_0.coupling V_C`. Transfer-integral columns include the groups, reference and pair, for example `A.B.AB.orbitals_HOMO_HOMO.transfer_integral`, with corresponding `orbital_overlap`, `projected_fock` and `projected_overlap` columns. Energies use the configured coupling units. Older runs retain their original manifest-defined columns when loaded.
 
 The `.jsonl` files use JSON Lines format: each line is an independently readable JSON array. Each row has the same number and order of cells as the corresponding schema in `manifest.json`. Cell values may be scalars, nested arrays, structured objects, or `null` when a value is absent for that frame.
 

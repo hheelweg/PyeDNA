@@ -1,7 +1,7 @@
 """Quantum job scheduling for analysis groups."""
 
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import multiprocessing
 import os
 import warnings
@@ -51,6 +51,8 @@ class QuantumResult:
     molecule_input: object
     dft_settings: dict
     write_outputs: list
+    ground_state: dict = field(default_factory=dict)
+    transfer_data: dict = field(default_factory=dict)
 
 
 def run_quantum_jobs(config, groups, frame, group_fragments=None, resources=None):
@@ -198,6 +200,10 @@ def _run_quantum_payload(job, group_payload, frame, device="cpu", worker=False):
     method = job["method"]
     molecule_input = group_payload["atoms"]
     dft_settings = _dft_settings(job, group_payload)
+    ground_names = {"ground_state_energy", "orbital_energies", "orbital_occupations"}
+    requested_ground = ground_names.intersection(job.get("_write_outputs", job.get("outputs", [])))
+    if requested_ground and dft_settings["spin"] != 0 and (method == "tddft" or device == "gpu"):
+        raise ValueError("Open-shell ground-state outputs currently require a CPU DFT job")
     if method == "tddft":
         _validate_fragment_outputs(job, group_payload)
 
@@ -207,10 +213,29 @@ def _run_quantum_payload(job, group_payload, frame, device="cpu", worker=False):
         settings=dft_settings,
     )
     mol = dft_result.molecule
+    mf = dft_result.mean_field
+    ground_state = {}
+    if requested_ground:
+        from .transfer import as_numpy
+
+        if not mf.converged:
+            raise ValueError(f"Ground-state outputs for group '{job['group']}' require a converged SCF")
+        for name, value in (("ground_state_energy", mf.e_tot), ("orbital_energies", mf.mo_energy),
+                            ("orbital_occupations", mf.mo_occ)):
+            if name in requested_ground:
+                ground_state[name] = as_numpy(value)
+    transfer_data = {}
+    if job.get("_transfer_orbitals") or job.get("_transfer_reference"):
+        if job.get("backend", "pyscf") != "pyscf":
+            raise ValueError("transfer_integrals requires PySCF")
+        transfer_data = backend.capture_transfer_data(dft_result, job.get("_transfer_orbitals", []),
+                                                     job.get("_transfer_reference", False),
+                                                     group_payload.get("fragments", []))
 
     tddft = {}
     if method == "tddft":
-        quantum_dict = _tddft_output_flags(job.get("outputs", DEFAULT_TDDFT_OUTPUTS))
+        quantum_dict = _tddft_output_flags([name for name in job.get("outputs", DEFAULT_TDDFT_OUTPUTS)
+                                            if name not in ground_names])
         state_ids = _state_ids(job)
         tddft = backend.run_tddft(
             dft_result,
@@ -225,8 +250,11 @@ def _run_quantum_payload(job, group_payload, frame, device="cpu", worker=False):
         _add_fragment_summaries(tddft, group_payload)
 
     molecule = mol
+    orbital_energies = dft_result.orbital_energies
     if worker:
         molecule = MoleculeSummary(natm=mol.natm, charge=mol.charge, spin=mol.spin)
+        from .transfer import as_numpy
+        orbital_energies = as_numpy(orbital_energies)
 
     return QuantumResult(
         frame=frame,
@@ -236,11 +264,13 @@ def _run_quantum_payload(job, group_payload, frame, device="cpu", worker=False):
         mean_field=None if worker else dft_result.mean_field,
         occupied_orbitals=None if worker else dft_result.occupied_orbitals,
         virtual_orbitals=None if worker else dft_result.virtual_orbitals,
-        orbital_energies=dft_result.orbital_energies,
+        orbital_energies=orbital_energies,
         tddft=tddft,
         molecule_input=molecule_input,
         dft_settings=dft_settings,
         write_outputs=job.get("_write_outputs", job.get("outputs", [])),
+        ground_state=ground_state,
+        transfer_data=transfer_data,
     )
 
 

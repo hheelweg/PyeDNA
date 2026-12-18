@@ -46,6 +46,11 @@ class PySCFBackend(QuantumBackend):
             singlet=settings.get("singlet", True),
         )
 
+    def capture_transfer_data(self, dft_result, selectors, reference, fragments):
+        from .transfer import capture_transfer_data
+
+        return capture_transfer_data(dft_result, selectors, reference, fragments)
+
 
 def run_dft(molecule_input, molecule_id, device="cpu", **settings):
     if device == "gpu":
@@ -197,8 +202,12 @@ def do_dft_cpu(
     mf.kernel()
 
     mo = mf.mo_coeff
-    occ = mo[:, mf.mo_occ != 0]
-    virt = mo[:, mf.mo_occ == 0]
+    if spin == 0:
+        occ = mo[:, mf.mo_occ != 0]
+        virt = mo[:, mf.mo_occ == 0]
+    else:
+        occ = tuple(coeff[:, occupations != 0] for coeff, occupations in zip(mo, mf.mo_occ))
+        virt = tuple(coeff[:, occupations == 0] for coeff, occupations in zip(mo, mf.mo_occ))
     orbital_energies = mf.mo_energy
 
     return mol, mf, occ, virt, orbital_energies
