@@ -22,6 +22,6 @@ requirements-old.txt
 __pycache__/
 *.py[cod]
 
-# Avoid push of tests/ code except focused repository tests
-tests/*
-
+# Allow local test/jobs files to be tracked, but ignore all other ones
+/jobs/local/
+/tests/local/
