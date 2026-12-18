@@ -501,7 +501,7 @@ def generate_ac(name, sdf_file, output_dir, amber, charge):
         "-fo", "ac",
         "-at", amber.forcefield,
         "-nc", str(charge),
-        "-j", "4",
+        "-j", "5",
     ]
     subprocess.run(cmd, check=True, cwd=output_dir, env=amber_environment("antechamber"))
 
