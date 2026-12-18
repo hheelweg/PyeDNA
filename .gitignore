@@ -24,8 +24,4 @@ __pycache__/
 
 # Avoid push of tests/ code except focused repository tests
 tests/*
-!tests/test_classical_geometry.py
-!tests/test_dye_dihedrals.py
-!tests/test_qm_truncation.py
-!tests/test_opa.py
-!tests/test_transfer_integrals.py
+
