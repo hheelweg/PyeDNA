@@ -46,6 +46,11 @@ class PySCFBackend(QuantumBackend):
             singlet=settings.get("singlet", True),
         )
 
+    def capture_transfer_data(self, dft_result, selectors, reference, fragments):
+        from .transfer import capture_transfer_data
+
+        return capture_transfer_data(dft_result, selectors, reference, fragments)
+
 
 def run_dft(molecule_input, molecule_id, device="cpu", **settings):
     if device == "gpu":
@@ -152,6 +157,7 @@ def do_dft_gpu(
         mf = mf.density_fit()
     mf = mf.PCM()
     mf.with_solvent.method = "COSMO"
+    
 
     mf.kernel()
 
@@ -196,8 +202,12 @@ def do_dft_cpu(
     mf.kernel()
 
     mo = mf.mo_coeff
-    occ = mo[:, mf.mo_occ != 0]
-    virt = mo[:, mf.mo_occ == 0]
+    if spin == 0:
+        occ = mo[:, mf.mo_occ != 0]
+        virt = mo[:, mf.mo_occ == 0]
+    else:
+        occ = tuple(coeff[:, occupations != 0] for coeff, occupations in zip(mo, mf.mo_occ))
+        virt = tuple(coeff[:, occupations == 0] for coeff, occupations in zip(mo, mf.mo_occ))
     orbital_energies = mf.mo_energy
 
     return mol, mf, occ, virt, orbital_energies
@@ -220,7 +230,12 @@ def do_tddft_gpu(
     state_ids = [0] if state_ids is None else state_ids
     nstates = len(state_ids)
 
-    molecule_td = molecule_mf.TDA().run(nstates=nstates) if TDA else molecule_mf.TDDFT().run(nstates=nstates)
+    if quantum_dict["OPA"]:
+        _validate_opa_reference(molecule_mol, molecule_mf, fragments, TDA, singlet)
+    molecule_td = molecule_mf.TDA() if TDA else molecule_mf.TDDFT()
+    if quantum_dict["OPA"] and getattr(molecule_td, "singlet", None) is not True:
+        raise ValueError("OPA requires a singlet TDA solver")
+    molecule_td = molecule_td.run(nstates=nstates)
 
     exc_energies = [molecule_td.e[state_id] for state_id in state_ids]
     trans_dipoles = [molecule_td.transition_dipole()[state_id] for state_id in state_ids]
@@ -242,6 +257,7 @@ def do_tddft_gpu(
         for state_id in state_ids
     ]
     tdms_np = [tdm.get() for tdm in tdms]
+    opa_overlap = _as_numpy(molecule_mf.get_ovlp()) if quantum_dict["OPA"] else None
 
     tddft_output = {}
     if quantum_dict["exc"]:
@@ -263,15 +279,16 @@ def do_tddft_gpu(
             molecule_mol,
             tdms_np,
             state_ids=state_ids,
+            overlap=opa_overlap,
         )
 
-    if quantum_dict["OPA"] and fragments is not None:
+    if quantum_dict["OPA"]:
         tddft_output["OPA"] = do_orbital_participation_analysis(
             molecule_mol,
-            molecule_td,
+            molecule_mf,
+            tdms_np,
             fragments,
-            state_ids=state_ids,
-            TDA=TDA,
+            overlap=opa_overlap,
         )
 
     return tddft_output
@@ -291,7 +308,12 @@ def do_tddft_cpu(
     state_ids = [0] if state_ids is None else state_ids
     nstates = len(state_ids)
 
-    molecule_td = molecule_mf.TDA().run(nstates=nstates) if TDA else molecule_mf.TDDFT().run(nstates=nstates)
+    if quantum_dict["OPA"]:
+        _validate_opa_reference(molecule_mol, molecule_mf, fragments, TDA, singlet)
+    molecule_td = molecule_mf.TDA() if TDA else molecule_mf.TDDFT()
+    if quantum_dict["OPA"] and getattr(molecule_td, "singlet", None) is not True:
+        raise ValueError("OPA requires a singlet TDA solver")
+    molecule_td = molecule_td.run(nstates=nstates)
 
     exc_energies = [molecule_td.e[state_id] for state_id in state_ids]
     trans_dipoles = [molecule_td.transition_dipole()[state_id] for state_id in state_ids]
@@ -312,6 +334,7 @@ def do_tddft_cpu(
         * np.asarray(occ_orbits).dot(np.asarray(molecule_td.xy[state_id][0])).dot(np.asarray(virt_orbits).T)
         for state_id in state_ids
     ]
+    opa_overlap = _as_numpy(molecule_mf.get_ovlp()) if quantum_dict["OPA"] else None
 
     tddft_output = {}
     if quantum_dict["exc"]:
@@ -333,24 +356,26 @@ def do_tddft_cpu(
             molecule_mol,
             tdms,
             state_ids=state_ids,
+            overlap=opa_overlap,
         )
 
-    if quantum_dict["OPA"] and fragments is not None:
+    if quantum_dict["OPA"]:
         tddft_output["OPA"] = do_orbital_participation_analysis(
             molecule_mol,
-            molecule_td,
+            molecule_mf,
+            tdms,
             fragments,
-            state_ids=state_ids,
-            TDA=TDA,
+            overlap=opa_overlap,
         )
 
     return tddft_output
 
 
-def do_mulliken_analysis(molecule_mf, molecule_mol, molecule_tdms, state_ids=None):
+def do_mulliken_analysis(molecule_mf, molecule_mol, molecule_tdms, state_ids=None, overlap=None):
     state_ids = [0] if state_ids is None else state_ids
     atom_pops, atom_charges = [], []
-    overlap = molecule_mf.get_ovlp()
+    if overlap is None:
+        overlap = molecule_mf.get_ovlp()
 
     for index in range(len(state_ids)):
         tdm = molecule_tdms[index]
@@ -374,54 +399,64 @@ def mulliken_pop(mol, overlap, density_matrix):
     return atom_pops, atom_charges
 
 
-def do_orbital_participation_analysis(molecule_mol, molecule_td, fragments, state_ids=None, TDA=False):
-    state_ids = [0] if state_ids is None else state_ids
-    ao2atom = np.array([label[0] for label in molecule_mol.ao_labels(fmt=None)])
+def _as_numpy(value):
+    return np.asarray(value.get() if hasattr(value, "get") else value)
 
-    assert len(fragments) == 2
-    fragment_map = np.full(len(ao2atom), fill_value=-1)
-    for frag_id, atom_indices in enumerate(fragments):
-        for atom in atom_indices:
-            fragment_map[ao2atom == atom] = frag_id
 
-    mo_coeff = molecule_td._scf.mo_coeff
-    nmo = mo_coeff.shape[1]
-    mo_weights = np.zeros((nmo, len(fragments)))
+def _validate_opa_reference(mol, mf, fragments, tda, singlet):
+    if not tda or not singlet or mol.spin != 0:
+        raise ValueError("OPA requires restricted singlet TDA")
+    occupations = _as_numpy(mf.mo_occ)
+    if (occupations.ndim != 1 or
+            not np.all(np.isclose(occupations, 0) | np.isclose(occupations, 2))):
+        raise ValueError("OPA requires a closed-shell restricted reference")
+    if not fragments:
+        raise ValueError("OPA requires a complete fragment assignment")
 
-    overlap = molecule_td._scf.get_ovlp()
-    for mo_idx in range(nmo):
-        coeff = mo_coeff[:, mo_idx]
-        for frag_id in range(len(fragments)):
-            frag_mask = fragment_map == frag_id
-            coeff_frag = coeff[frag_mask]
-            overlap_frag = overlap[np.ix_(frag_mask, frag_mask)]
-            mo_weights[mo_idx, frag_id] = coeff_frag @ overlap_frag @ coeff_frag
+
+def do_orbital_participation_analysis(molecule_mol, molecule_mf, tdms, fragments, overlap=None):
+    if not fragments or any(len(fragment) == 0 for fragment in fragments):
+        raise ValueError("OPA requires nonempty fragments covering all atoms")
+    atom_fragments = np.full(molecule_mol.natm, -1, dtype=int)
+    for frag_id, indices in enumerate(fragments):
+        for atom in indices:
+            if (not isinstance(atom, (int, np.integer)) or isinstance(atom, (bool, np.bool_))
+                    or atom < 0 or atom >= molecule_mol.natm):
+                raise ValueError(f"Invalid OPA fragment atom index: {atom}")
+            if atom_fragments[atom] != -1:
+                raise ValueError(f"OPA fragment atom {atom} is assigned more than once")
+            atom_fragments[atom] = frag_id
+    if np.any(atom_fragments < 0):
+        raise ValueError("OPA fragments must cover all atoms")
+
+    ao2atom = np.asarray([label[0] for label in molecule_mol.ao_labels(fmt=None)])
+    if (len(ao2atom) != molecule_mol.nao or np.any(ao2atom < 0)
+            or np.any(ao2atom >= molecule_mol.natm)):
+        raise ValueError("Invalid OPA AO-to-atom mapping")
+    ao_fragments = atom_fragments[ao2atom]
+    overlap = _as_numpy(molecule_mf.get_ovlp() if overlap is None else overlap)
+    nao = molecule_mol.nao
+    if (overlap.shape != (nao, nao) or not np.all(np.isfinite(overlap))
+            or not np.allclose(overlap, overlap.conj().T, rtol=1e-10, atol=1e-12)):
+        raise ValueError("OPA overlap matrix must be finite and Hermitian")
+    eigenvalues, eigenvectors = np.linalg.eigh(overlap)
+    if eigenvalues[-1] <= 0 or eigenvalues[0] <= 1e-10 * eigenvalues[-1]:
+        raise ValueError("OPA overlap matrix is not positive definite or is ill-conditioned")
+    sqrt_overlap = (eigenvectors * np.sqrt(eigenvalues)) @ eigenvectors.conj().T
 
     result = []
-    for state_id in state_ids:
-        x_amplitudes, y_amplitudes = molecule_td.xy[state_id]
-
-        nocc = molecule_td._scf.mol.nelec[0]
-        nvirt = mo_coeff.shape[1] - nocc
-        transitions = [(i, j) for i in range(nocc) for j in range(nocc, nocc + nvirt)]
-
-        if TDA:
-            amplitudes = x_amplitudes.flatten()
-        else:
-            amplitudes = (x_amplitudes + y_amplitudes).flatten()
-
-        frag_contributions = np.zeros((len(fragments), len(fragments)))
-        for amplitude, (i_occ, i_virt) in zip(amplitudes, transitions):
-            for frag_h in range(len(fragments)):
-                for frag_p in range(len(fragments)):
-                    weight = mo_weights[i_occ, frag_h] * mo_weights[i_virt, frag_p]
-                    frag_contributions[frag_h, frag_p] += (amplitude**2) * weight
-
-        total = frag_contributions.sum()
-        if total > 0:
-            frag_contributions /= total
-        result.append(frag_contributions)
-
+    for tdm in tdms:
+        tdm = _as_numpy(tdm)
+        if tdm.shape != (nao, nao) or not np.all(np.isfinite(tdm)):
+            raise ValueError("OPA transition density has invalid shape or values")
+        transformed = sqrt_overlap @ tdm @ sqrt_overlap
+        weights = np.abs(transformed) ** 2
+        total = weights.sum()
+        if not np.isfinite(total) or total <= np.finfo(float).tiny:
+            raise ValueError("OPA transition density has zero or non-finite norm")
+        matrix = np.zeros((len(fragments), len(fragments)))
+        np.add.at(matrix, (ao_fragments[:, None], ao_fragments[None, :]), weights)
+        result.append(matrix / total)
     return result
 
 

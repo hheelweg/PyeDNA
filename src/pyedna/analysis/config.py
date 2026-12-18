@@ -8,6 +8,9 @@ SUPPORTED_CAPS = {"H", "CH3"}
 SUPPORTED_QUANTUM_METHODS = {"dft", "tddft"}
 SUPPORTED_QUANTUM_BACKENDS = {"pyscf", "orca"}
 SUPPORTED_QUANTUM_OUTPUTS = {
+    "ground_state_energy",
+    "orbital_energies",
+    "orbital_occupations",
     "energies",
     "excited_state_energies",
     "excitation_energies",
@@ -184,6 +187,8 @@ def _validate_attachments(config):
                 f"Unsupported cap '{item.get('cap')}' for residue {item['residue']}; use H or CH3"
             )
         item["cap"] = cap
+        if not isinstance(item.get("qm_truncation", False), bool):
+            raise TypeError(f"[[attachments]] block {index} qm_truncation must be true or false")
         residues.append(item["residue"])
 
     duplicates = sorted({residue for residue in residues if residues.count(residue) > 1})
@@ -302,6 +307,9 @@ def _validate_quantum(config, group_names):
         for int_key in ("charge", "spin"):
             if int_key in job and not isinstance(job[int_key], int):
                 raise TypeError(f"[[quantum]] block {index} {int_key} must be an integer")
+        if {"opa", "orbital_participation"}.intersection(job["outputs"]):
+            if method != "tddft" or not job.get("tda", True) or not job.get("singlet", True) or job.get("spin", 0) != 0:
+                raise ValueError(f"[[quantum]] block {index} OPA requires restricted singlet TDA")
 
 
 def _validate_classical(config, group_names):
@@ -456,13 +464,38 @@ def _validate_quantum_interactions(config, attachment_residues, group_names):
         if not isinstance(interaction["type"], str) or not interaction["type"]:
             raise TypeError(f"[[quantum_interactions]] block {index} type must be a non-empty string")
         interaction["type"] = interaction["type"].lower()
-        if interaction["type"] != "coupling":
-            raise ValueError(f"[[quantum_interactions]] block {index} currently supports type = 'coupling'")
+        if interaction["type"] not in ("coupling", "transfer_integrals"):
+            raise ValueError(f"[[quantum_interactions]] block {index} has unsupported type '{interaction['type']}'")
 
         if "groups" not in interaction:
-            raise ValueError(f"[[quantum_interactions]] block {index} coupling requires groups")
+            raise ValueError(f"[[quantum_interactions]] block {index} {interaction['type']} requires groups")
         if len(interaction["groups"]) != 2:
-            raise ValueError(f"[[quantum_interactions]] block {index} coupling requires exactly two groups")
+            raise ValueError(f"[[quantum_interactions]] block {index} {interaction['type']} requires exactly two groups")
+        if interaction["type"] == "transfer_integrals":
+            from .quantum.transfer import parse_orbital_selector
+
+            if interaction.get("method", "fock") != "fock":
+                raise ValueError(f"[[quantum_interactions]] block {index} transfer_integrals requires method = 'fock'")
+            reference = interaction.get("reference_group")
+            _validate_group_reference(reference, group_names, f"[[quantum_interactions]] block {index} reference_group")
+            by_group = {group["name"]: group["attachments"] for group in config.get("groups", [])}
+            a, b = (by_group[name] for name in interaction["groups"])
+            ref = by_group[reference]
+            if (len(set(a)) != len(a) or len(set(b)) != len(b) or len(set(ref)) != len(ref)
+                    or set(a) & set(b) or set(a) | set(b) != set(ref)):
+                raise ValueError(f"[[quantum_interactions]] block {index} requires disjoint fragment groups whose union is reference_group")
+            pairs = interaction.get("orbital_pairs")
+            if not isinstance(pairs, list) or not pairs:
+                raise ValueError(f"[[quantum_interactions]] block {index} requires orbital_pairs")
+            for pair in pairs:
+                if not isinstance(pair, list) or len(pair) != 2:
+                    raise ValueError("orbital_pairs entries must contain two orbital selectors")
+                for selector in pair:
+                    parse_orbital_selector(selector)
+            interaction["orbital_pairs"] = [[s.upper() for s in pair] for pair in pairs]
+            if len({tuple(pair) for pair in interaction["orbital_pairs"]}) != len(pairs):
+                raise ValueError("orbital_pairs must not contain duplicates")
+            continue
         method = interaction.get("method", "tdm")
         if method != "tdm":
             raise ValueError(f"[[quantum_interactions]] block {index} coupling currently supports method = 'tdm'")
@@ -616,7 +649,26 @@ def _infer_quantum_requirements(config):
         job["_write_outputs"] = requested
         job["_compute_outputs"] = list(requested)
 
+    transfer_columns = set()
     for interaction in config.get("quantum_interactions", []):
+        if interaction["type"] == "transfer_integrals":
+            names = [*interaction["groups"], interaction["reference_group"]]
+            for pair in interaction["orbital_pairs"]:
+                key = (*names, *pair)
+                if key in transfer_columns:
+                    raise ValueError(f"Duplicate transfer_integrals request: {key}")
+                transfer_columns.add(key)
+            if any(sum(job["group"] == name for job in config.get("quantum", [])) != 1 for name in names):
+                raise ValueError(f"transfer_integrals requires exactly one quantum job per group: {names}")
+            jobs = [quantum_by_group[name] for name in names]
+            if any(job.get("backend", "pyscf") != "pyscf" or job.get("spin", 0) != 0 for job in jobs):
+                raise ValueError("transfer_integrals requires restricted closed-shell PySCF jobs")
+            for position, name in enumerate(interaction["groups"]):
+                selectors = quantum_by_group[name].setdefault("_transfer_orbitals", [])
+                for pair in interaction["orbital_pairs"]:
+                    if pair[position] not in selectors:
+                        selectors.append(pair[position])
+            quantum_by_group[interaction["reference_group"]]["_transfer_reference"] = True
         if interaction["type"] == "coupling" and interaction.get("method", "tdm") == "tdm":
             for group in interaction["groups"]:
                 if group not in quantum_by_group:

@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 import tempfile
 
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib
+
 import numpy as np
 from pyscf import dft, gto
 from pyscf.geomopt.geometric_solver import optimize
@@ -155,6 +160,78 @@ def load_attach_atoms(dye):
         raise ValueError(f"No LINKER atoms found in {path}")
 
     return atoms
+
+
+def load_qm_truncation(dye):
+    path = Path(get_config().libraries.dye_dir) / dye / "qm_truncation.toml"
+    with path.open("rb") as f:
+        config = tomllib.load(f)
+    fragment = config.get("fragment")
+    rules = config.get("truncations")
+    if not isinstance(fragment, dict) or type(fragment.get("charge")) is not int:
+        raise ValueError(f"{path}: fragment.charge must be an integer")
+    if not isinstance(rules, list) or not rules:
+        raise ValueError(f"{path}: truncations must be a non-empty list")
+    for rule in rules:
+        if not isinstance(rule, dict):
+            raise ValueError(f"{path}: each truncation must be a table")
+        names = rule.get("remove_atoms")
+        if (not isinstance(names, list) or not names or
+                any(not isinstance(name, str) or not name for name in names)):
+            raise ValueError(f"{path}: remove_atoms must be a non-empty list of names")
+        for key in ("cap_atom", "direction_atom"):
+            if not isinstance(rule.get(key), str) or not rule[key]:
+                raise ValueError(f"{path}: {key} must be a non-empty atom name")
+        length = rule.get("bond_length")
+        if isinstance(length, bool) or not isinstance(length, (int, float)) or not np.isfinite(length) or length <= 0:
+            raise ValueError(f"{path}: bond_length must be positive and finite")
+    return config
+
+
+def truncate_qm_atoms(atoms, truncation, attachment_names):
+    by_name = {}
+    for atom in atoms:
+        if atom.name in by_name:
+            raise ValueError(f"Duplicate atom name in residue: {atom.name}")
+        by_name[atom.name] = atom
+    removed = set()
+    cuts = set()
+    caps = []
+    for rule in truncation["truncations"]:
+        names = rule["remove_atoms"]
+        if len(set(names)) != len(names) or removed.intersection(names):
+            raise ValueError("Truncation remove_atoms overlap or contain duplicates")
+        removed.update(names)
+    missing = removed - by_name.keys()
+    if missing:
+        raise ValueError(f"Truncation atoms not found in residue: {sorted(missing)}")
+    if removed.intersection(attachment_names):
+        raise ValueError("Truncation cannot remove an attachment atom")
+    for rule in truncation["truncations"]:
+        cap_name, direction_name = rule["cap_atom"], rule["direction_atom"]
+        if cap_name not in by_name or cap_name in removed:
+            raise ValueError(f"Truncation cap atom must be retained: {cap_name}")
+        if direction_name not in rule["remove_atoms"]:
+            raise ValueError(f"Truncation direction atom must be removed by its rule: {direction_name}")
+        cap, direction = by_name[cap_name], by_name[direction_name]
+        if not any(direction.index in [a.index for a in bond.atoms] for bond in cap.bonds):
+            raise ValueError(f"Truncation atoms are not bonded: {cap_name} and {direction_name}")
+        cut = frozenset((cap.index, direction.index))
+        if cut in cuts:
+            raise ValueError(f"Duplicate truncation bond: {cap_name} and {direction_name}")
+        cuts.add(cut)
+        position = np.asarray(cap.position) + rule["bond_length"] * unit(direction.position - cap.position)
+        caps.append(("H", position))
+    for name in removed:
+        atom = by_name[name]
+        for bond in atom.bonds:
+            other = bond.atoms[0] if bond.atoms[1].index == atom.index else bond.atoms[1]
+            if other.resid != atom.resid:
+                raise ValueError(f"Removed atom {name} has an external bond")
+            if other.name not in removed and frozenset((atom.index, other.index)) not in cuts:
+                raise ValueError(f"Undeclared truncation bond: {other.name} and {name}")
+    retained = [(atom.element, atom.position.copy()) for atom in atoms if atom.name not in removed]
+    return retained, caps
 
 
 def get_external_neighbor(atom):

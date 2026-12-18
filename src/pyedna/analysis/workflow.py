@@ -19,7 +19,7 @@ from pyedna.analysis.interactions import (
 )
 from pyedna.analysis.quantum.jobs import run_quantum_jobs, summarize_quantum_result
 from pyedna.analysis.runtime import configure_thread_environment, detect_runtime_resources
-from pyedna.trajectory.structure import build_group_fragments, build_groups
+from pyedna.trajectory.structure import build_group_fragments, build_groups, load_qm_truncation
 from pyedna.trajectory.trajectory import (
     load_config,
     load_trajectory,
@@ -41,6 +41,19 @@ def run_trajectory_analysis(config_file="traj.toml"):
         "optimize_caps",
         quantum_defaults.get("optimize_caps", False),
     )
+    truncations = {}
+    for attachment in attachments:
+        if attachment.get("qm_truncation", False):
+            if optimize_caps:
+                raise ValueError("QM truncation requires optimize_caps = false")
+            dye = attachment["dye"]
+            if dye not in truncations:
+                truncations[dye] = load_qm_truncation(dye)
+    if truncations:
+        cfg["_qm_truncations"] = {
+            str(item["residue"]): {"dye": item["dye"], "definition": truncations[item["dye"]]}
+            for item in attachments if item.get("qm_truncation", False)
+        }
     basis = traj_cfg.get("basis", quantum_defaults.get("basis", "6-31g"))
     analysis_run = create_analysis_run(cfg, config_file=config_file)
     write_manifest(cfg, analysis_run, trajectories=trajectories)
@@ -87,6 +100,7 @@ def run_trajectory_analysis(config_file="traj.toml"):
                     resources=resources,
                     metadata=metadata,
                     writer=writer,
+                    truncations=truncations,
                 )
 
     return analysis_run
@@ -103,10 +117,12 @@ def analyze_frame(
     resources=None,
     metadata=None,
     writer=None,
+    truncations=None,
 ):
     resources = detect_runtime_resources() if resources is None else resources
     attachment_snapshots = {}
     attachment_mols = {}
+    qm_attachment_mols = {}
 
     for attachment in attachments or config.get("attachments", []):
         residue = attachment["residue"]
@@ -121,9 +137,22 @@ def analyze_frame(
         )
         attachment_snapshots[residue] = snapshot
         attachment_mols[residue] = snapshot.molecule
+        if attachment.get("qm_truncation", False):
+            if optimize_caps:
+                raise ValueError("QM truncation requires optimize_caps = false")
+            dye = attachment["dye"]
+            definition = truncations[dye] if truncations is not None else load_qm_truncation(dye)
+            qm_attachment_mols[residue] = traj.get_truncated_qm_molecule(
+                frame, residue, dye, attachment.get("cap", "H"), definition, basis=basis,
+            )
+        else:
+            qm_attachment_mols[residue] = snapshot.molecule
 
     groups = build_groups(config, attachment_mols, basis=basis)
-    group_fragments = build_group_fragments(config, attachment_mols)
+    qm_groups = build_groups(config, qm_attachment_mols, basis=basis) if any(
+        item.get("qm_truncation", False) for item in (attachments or config.get("attachments", []))
+    ) else groups
+    group_fragments = build_group_fragments(config, qm_attachment_mols)
 
     for name, mol in groups.items():
         print(
@@ -145,7 +174,7 @@ def analyze_frame(
 
     quantum_results = run_quantum_jobs(
         config,
-        groups,
+        qm_groups,
         frame,
         group_fragments=group_fragments,
         resources=resources,

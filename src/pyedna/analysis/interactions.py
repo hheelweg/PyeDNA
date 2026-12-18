@@ -26,6 +26,8 @@ class InteractionResult:
     groups: list
     state_pair: list
     values: dict
+    orbital_pair: list = None
+    reference_group: str = None
 
 
 def run_quantum_interactions(config, quantum_results):
@@ -37,6 +39,26 @@ def run_quantum_interactions(config, quantum_results):
     results = []
 
     for index, interaction in enumerate(interactions, start=1):
+        if interaction["type"] == "transfer_integrals":
+            from .quantum.transfer import evaluate_transfer
+
+            groups = interaction["groups"]
+            reference = interaction["reference_group"]
+            try:
+                a, b, ref = (quantum_by_group[name] for name in [*groups, reference])
+            except KeyError as exc:
+                raise ValueError(f"transfer_integrals requires quantum results for group {exc.args[0]}") from exc
+            if any(result.frame != ref.frame for result in (a, b)):
+                raise ValueError("transfer_integrals requires quantum results from the same frame")
+            for key in ("basis", "xc", "density_fit"):
+                if any(result.dft_settings.get(key) != ref.dft_settings.get(key) for result in (a, b)):
+                    raise ValueError(f"transfer_integrals requires matching {key} settings")
+            for pair in interaction["orbital_pairs"]:
+                overlap, fock, value, projected_overlap = evaluate_transfer(a.transfer_data, b.transfer_data, ref.transfer_data, pair)
+                results.append(InteractionResult(ref.frame, interaction["type"], "fock", groups, None,
+                                                 {"orbital_overlap": overlap, "projected_fock": fock,
+                                                  "transfer_integral": value, "projected_overlap": projected_overlap}, pair, reference))
+            continue
         if interaction["type"] != "coupling":
             continue
 
@@ -270,13 +292,14 @@ def run_coupling_interaction(interaction, quantum_by_group, context="[[interacti
 
 def summarize_interaction_result(result):
     values = ", ".join(
-        f"{key}={float(value):.6g}"
+        f"{key}={float(value):.6g}" if np.ndim(value) == 0 else f"{key}={np.asarray(value).tolist()}"
         for key, value in result.values.items()
     )
-    return (
-        f"Frame {result.frame}: interaction {result.type} "
-        f"{result.groups} state_pair={result.state_pair}, {values}"
-    )
+    if result.type == "transfer_integrals":
+        detail = f"reference_group={result.reference_group}, orbital_pair={result.orbital_pair}"
+    else:
+        detail = f"state_pair={result.state_pair}"
+    return f"Frame {result.frame}: interaction {result.type} {result.groups} {detail}, {values}"
 
 
 def _group_center(group, method):

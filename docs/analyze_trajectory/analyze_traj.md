@@ -200,10 +200,48 @@ frame_stride = 1
 | `dye` | required | none | Dye name used to load `<libraries.dye_dir>/<dye>/gaff2/<dye>.mol2` and `<libraries.dye_dir>/<dye>/<dye>.attach`. |
 | `residue` | required | none | Unique attachment residue identifier. Groups reference attachments by this integer. |
 | `cap` | optional | `"H"` | Cap used when cutting the dye from the trajectory. Supported values are `"H"` and `"CH3"`; normalized to uppercase. |
+| `qm_truncation` | optional | `false` | Apply the dye library's `qm_truncation.toml` to the QM molecule only. Requires `optimize_caps = false`. |
 
 Duplicate attachment residues are not allowed.
 
 When the trajectory comes from the structure and MD workflows, the `pyedna structure finalize` stage writes `resid_mapping.json` in the working directory. That file records how the `residue` values specified in `structure.toml` under `[[attachments]]` map onto the final Amber residue numbering after each DNA residue is replaced by dye/linker residues. Use this mapping when deciding which attachment residues to list in `traj.toml`.
+
+#### QM-specific molecular truncation
+
+Truncation can reduce the QM system by replacing user-selected peripheral atoms with hydrogen caps, while retaining the trajectory geometry of the remaining atoms. It is optional and applies separately to each attachment:
+
+```toml
+[[attachments]]
+dye = "CY3"
+residue = 10
+cap = "H"
+qm_truncation = true
+```
+
+Set `optimize_caps = false` in `[trajectory]` or `[qm_defaults]`. The existing `.attach` capping still applies. Classical analysis uses the original attachment-capped molecule, while quantum groups use the truncated molecule. Retained coordinates and added caps are not optimized. The applied truncation definitions are stored in `manifest.json`.
+
+Place a file named `<libraries.dye_dir>/<dye>/qm_truncation.toml` in the dye library. The atom names and charge below are **hypothetical**, not a rule for CY3 or any other dye; determine them from the actual residue topology and intended QM fragment:
+
+```toml
+[fragment]
+charge = 0
+
+[[truncations]]
+remove_atoms = ["CUT", "S1", "S2"]
+cap_atom = "CORE"
+direction_atom = "CUT"
+bond_length = 1.09
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `[fragment].charge` | required | Integer charge of the resulting QM fragment. An explicit `[[quantum]].charge` overrides the group charge. |
+| `[[truncations]].remove_atoms` | required | Nonempty list of residue atom names to remove for this cut. |
+| `[[truncations]].cap_atom` | required | Retained atom to which the new hydrogen is attached. |
+| `[[truncations]].direction_atom` | required | Removed atom bonded to `cap_atom`; its original position defines the cap direction. |
+| `[[truncations]].bond_length` | required | Positive, finite cap-atom–hydrogen distance in Å. |
+
+Define one or more truncation tables. Names must be unique in the residue, removal lists must not overlap, attachment atoms cannot be removed, and removed atoms cannot have external bonds. Every bond between retained and removed atoms must be declared by a `cap_atom`–`direction_atom` pair. PyeDNA places each hydrogen along that original bond vector. The user must determine the cut locations, cap lengths and fragment charge; an explicit `[[quantum]].spin` also overrides the group value. See [Quantum Analysis Methodology](../concepts/quantum_analysis.md#molecular-fragment-construction-and-truncation).
 
 ### `[[groups]]`
 
@@ -234,9 +272,39 @@ Groups are built by combining the capped snapshot molecules for the listed attac
 | `spin` | optional | backend default | Integer spin. |
 | `nstates` | optional | backend default | Positive integer number of states. |
 | `state_ids` | optional | backend default | Contiguous zero-based state IDs such as `[0, 1, 2]`. |
-| `outputs` | optional | `[]` | Supported outputs include `energies`, `excited_state_energies`, `excitation_energies`, `oscillator_strengths`, `transition_dipoles`, `transition_quadrupoles`, `transition_density_matrices`, `tdm`, `strongest_state`, `mulliken`, `mulliken_populations`, `mulliken_charges`, `opa`, and `orbital_participation`. |
+| `outputs` | optional | `[]` | Supported outputs include `ground_state_energy`, `orbital_energies`, `orbital_occupations`, `energies`, `excited_state_energies`, `excitation_energies`, `oscillator_strengths`, `transition_dipoles`, `transition_quadrupoles`, `transition_density_matrices`, `tdm`, `strongest_state`, `mulliken`, `mulliken_populations`, `mulliken_charges`, `opa`, and `orbital_participation`. |
 | `gpu`, `density_fit`, `tda`, `singlet` | optional | backend-specific defaults | Boolean quantum settings. `gpu` is deprecated; CPU/GPU execution is selected from visible runtime resources. |
 | `scf_cycles`, `verbosity` | optional | backend-specific defaults | Integer quantum settings. |
+
+`ground_state_energy` is the converged total SCF energy, including the configured solvent contribution. `orbital_energies` contains all canonical orbital energies in backend order, and `orbital_occupations` gives the corresponding electron occupations. Both energies use `[analysis.units].energy`; occupations are dimensionless. These outputs are available for `dft` and `tddft`; the latter reuses its ground-state calculation. Open-shell ground-state outputs currently require a CPU `dft` job; their orbital arrays contain separate alpha and beta entries. MO coefficients and AO matrices are not written by default.
+
+`opa` and `orbital_participation` report one normalized fragment-by-fragment matrix per state, with hole-fragment rows and electron-fragment columns. Diagonal cells describe local excitation and off-diagonal cells describe charge-transfer character; fragment order follows the group's attachment order. This requires a restricted singlet TDA calculation (`tda = true`, `singlet = true`, `spin = 0`); saving the TDM is not required. The results differ in numerical meaning from earlier versions. See [OPA methodology](../concepts/quantum_analysis.md#orbital-participation-analysis-opa).
+
+The following examples are alternatives to existing blocks for the same group. With the `donor` group defined above, request ground-state DFT outputs with:
+
+```toml
+[[quantum]]
+group = "donor"
+method = "dft"
+outputs = ["ground_state_energy", "orbital_energies", "orbital_occupations"]
+```
+
+To request OPA for a two-attachment group, using attachments `10` and `11` defined above:
+
+```toml
+[[groups]]
+name = "dimer"
+attachments = [10, 11]
+
+[[quantum]]
+group = "dimer"
+method = "tddft"
+tda = true
+singlet = true
+spin = 0
+nstates = 2
+outputs = ["excited_state_energies", "orbital_participation"]
+```
 
 Values in `[qm_defaults]` are copied into each `[[quantum]]` job unless that job sets the field directly. `optimize_caps` is also accepted here as a trajectory construction default, but is not copied into individual `[[quantum]]` jobs. Legacy `[quantum_defaults]` is still accepted as an alias, but do not define both tables in one config.
 
@@ -259,17 +327,63 @@ optimize_caps = false
 
 Interactions are quantities computed between two groups, such as a distance between two dye groups or an electronic coupling between two quantum-calculated groups. In this context, "interaction" does not mean a force-field nonbonded interaction term; it means a requested group-to-group analysis result.
 
-`[[interactions]]` is accepted as a generic legacy-style table and is normalized into quantum or classical interactions based on `type`.
+`[[interactions]]` is accepted as a generic legacy-style table and is normalized into quantum or classical interactions based on `type`. Use `[[quantum_interactions]]` for `transfer_integrals`.
 
 | Table | Type | Required fields | Optional fields |
 | --- | --- | --- | --- |
-| `[[classical_interactions]]` | `"distance"` | exactly two `groups` or at least two `attachments` | `method = "center_of_geometry"` or `"center_of_mass"` |
+| `[[classical_interactions]]` | `"distance"` | exactly two `groups` | `method = "center_of_geometry"` or `"center_of_mass"` |
 | `[[classical_interactions]]` | `"axis_angle"` | exactly two `groups`; each group must contain exactly one attachment | `method = "axis"` |
 | `[[classical_interactions]]` | `"orientation_factor"` | exactly two `groups`; each group must contain exactly one attachment | `method = "center_of_geometry"` or `"center_of_mass"` |
 | `[[classical_interactions]]` | `"plane_angle"` | exactly two `groups`; each group must contain exactly one attachment | `method = "plane"` |
-| `[[quantum_interactions]]` | `"coupling"` | exactly two `groups` or at least two `attachments` | `method = "tdm"`, `state_pairs`, `coupling_type = "electronic"`, `"cJ"`, or `"cK"` |
+| `[[quantum_interactions]]` | `"coupling"` | exactly two `groups` | `method = "tdm"`, `state_pairs`, `coupling_type = "electronic"`, `"cJ"`, or `"cK"` |
+| `[[quantum_interactions]]` | `"transfer_integrals"` | exactly two `groups`, `reference_group`, `orbital_pairs` | `method = "fock"` |
 
-Interactions must define exactly one of `groups` or `attachments`. `axis_angle`, `orientation_factor`, and `plane_angle` currently support `groups` only, and each referenced group must contain exactly one dye attachment. `plane_deviation` has the same one-attachment group restriction under `[[classical]]`. Coupling interactions can request state pairs containing non-negative integers or `"strongest"`.
+All supported interactions require exactly two `groups`; do not also set `attachments` in the interaction block. For `axis_angle`, `orientation_factor`, and `plane_angle`, each referenced group must contain exactly one dye attachment. `plane_deviation` has the same one-attachment group restriction under `[[classical]]`. Coupling interactions can request state pairs containing non-negative integers or `"strongest"`.
+
+For fragment-orbital transfer integrals, define a quantum job for each fragment and one for their combined reference group. The fragment groups must have disjoint attachments and the reference must contain exactly their union. The reference charge must equal the sum of the fragment charges. The jobs may independently use `dft` or `tddft` and must use matching basis, functional, density-fitting and solvent settings. Only converged, real, restricted closed-shell PySCF calculations are supported. For example, using attachments `10` and `11` defined above:
+
+```toml
+[[groups]]
+name = "A"
+attachments = [10]
+
+[[groups]]
+name = "B"
+attachments = [11]
+
+[[groups]]
+name = "AB"
+attachments = [10, 11]
+
+[[quantum]]
+group = "A"
+method = "dft"
+backend = "pyscf"
+outputs = ["ground_state_energy", "orbital_energies", "orbital_occupations"]
+
+[[quantum]]
+group = "B"
+method = "dft"
+backend = "pyscf"
+outputs = ["ground_state_energy", "orbital_energies", "orbital_occupations"]
+
+[[quantum]]
+group = "AB"
+method = "dft"
+backend = "pyscf"
+outputs = ["ground_state_energy", "orbital_energies", "orbital_occupations"]
+
+[[quantum_interactions]]
+type = "transfer_integrals"
+method = "fock"
+groups = ["A", "B"]
+reference_group = "AB"
+orbital_pairs = [["HOMO", "HOMO"], ["LUMO", "LUMO"]]
+```
+
+Selectors `HOMO`, `LUMO`, `HOMO-n`, and `LUMO+n` select occupied and virtual orbitals by energy (`n` is a positive integer). Geometry, attachment membership, and AO basis are checked against the reference, including QM truncation. The saved `orbital_overlap` is the off-diagonal orbital overlap; `projected_fock` and `projected_overlap` are the 2×2 fragment-orbital Fock and overlap matrices; and `transfer_integral` is the orthogonalized off-diagonal Fock element. The Fock matrix and transfer integral use `[analysis.units].coupling`; overlaps are dimensionless. The manifest records the reference, selectors, units and column order; the full AO matrices and MO coefficients are not saved. See [transfer-integral methodology](../concepts/quantum_analysis.md#fragment-orbital-transfer-integrals) for the definitions.
+
+The HOMO–HOMO value is the electronic matrix element and is not negated for a hole Hamiltonian. Orbital phases are arbitrary: a sign change of either orbital changes the sign of the transfer integral. Do not compare signs across frames or combine them with signed excitonic couplings without a consistent phase convention; nearly degenerate orbitals may also rotate within their subspace. Fragment and reference solvent cavities differ even when their solvent settings match.
 
 For geometry-dependent analyses such as `axis_angle`, `orientation_factor`, `plane_deviation`, and `plane_angle`, each dye-library entry must manually define optional geometry metadata when the analysis is requested:
 
@@ -416,7 +530,7 @@ Outputs include:
 - `classical.jsonl`: one JSON array per analyzed frame. The array columns are defined by `manifest.json` and aggregate all requested `[[classical]]` group outputs for that frame, such as `donor.center_of_geometry` or `donor.plane_rmsd`.
 - `quantum.jsonl`: one JSON array per analyzed frame. The schema can include scalar, array, or object columns such as `donor.excited_state_energies`, `donor.transition_dipoles`, or structured fragment summaries. Static quantum request metadata is stored in `manifest.json`; runtime-static molecule metadata such as `atom_count`, `charge`, and `spin` is added to manifest runtime metadata when available.
 - `classical_interactions.jsonl`: one JSON array per analyzed frame. The array aggregates all requested classical interaction outputs, such as `donor.acceptor.distance`, `donor.acceptor.axis_angle`, `donor.acceptor.plane_angle`, `donor.acceptor.kappa`, and `donor.acceptor.kappa_squared`.
-- `quantum_interactions.jsonl`: one JSON array per analyzed frame. Each requested state pair has three coupling columns, for example `donor.acceptor.state_0_0.coupling cJ`, `donor.acceptor.state_0_0.coupling cK`, and `donor.acceptor.state_0_0.coupling V_C`, in the configured coupling units. Older runs retain their original manifest-defined columns when loaded.
+- `quantum_interactions.jsonl`: one JSON array per analyzed frame. Each requested state pair has three coupling columns, for example `donor.acceptor.state_0_0.coupling cJ`, `donor.acceptor.state_0_0.coupling cK`, and `donor.acceptor.state_0_0.coupling V_C`. Transfer-integral columns include the groups, reference and pair, for example `A.B.AB.orbitals_HOMO_HOMO.transfer_integral`, with corresponding `orbital_overlap`, `projected_fock` and `projected_overlap` columns. Energies use the configured coupling units. Older runs retain their original manifest-defined columns when loaded.
 
 The `.jsonl` files use JSON Lines format: each line is an independently readable JSON array. Each row has the same number and order of cells as the corresponding schema in `manifest.json`. Cell values may be scalars, nested arrays, structured objects, or `null` when a value is absent for that frame.
 
