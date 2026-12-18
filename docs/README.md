@@ -40,6 +40,7 @@ Install PyeDNA as a Python package, configure local external-software paths in `
 
 ## Concepts
 
+- [Quantum analysis methodology](concepts/quantum_analysis.md)
 - [HADDOCK3 in PyeDNA](concepts/haddock3.md)
 - [Force fields](concepts/force_fields.md)
 - [Molecular files](concepts/molecular_files.md)
