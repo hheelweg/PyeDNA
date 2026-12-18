@@ -22,7 +22,6 @@ requirements-old.txt
 __pycache__/
 *.py[cod]
 
-# Avoid push of tests/ code except focused repository tests
-tests/*
-!tests/test_classical_geometry.py
-!tests/test_dye_dihedrals.py
+# Allow local test/jobs files to be tracked, but ignore all other ones
+/jobs/local/
+/tests/local/
