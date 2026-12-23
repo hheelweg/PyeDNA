@@ -6,7 +6,7 @@
 
 ## What the Workflow Does
 
-PyeDNA combines the mapped SMILES fragments, validates that every atom has a unique map ID, writes a 2D RDKit depiction of the parsed linker core, embeds and optimizes the full capped linker, computes an electrostatic potential, and performs RESP fitting. It fixes DNA-cap charges from OL15 reference charges inferred from the DNA-cap topology, writes one group charge restraint for the retained linker residue, and extracts separate 3' and 5' residue templates.
+PyeDNA combines the mapped SMILES fragments, validates that every atom has a unique map ID, writes a 2D RDKit depiction of the parsed linker core, embeds and optimizes the full capped linker, computes an electrostatic potential, and performs RESP fitting. It fixes DNA-cap charges from reference charges inferred from the DNA-cap topology (OL24 by default; OL21 and OL15 are also supported), writes one group charge restraint for the retained linker residue, and extracts separate 3' and 5' residue templates.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ PyeDNA combines the mapped SMILES fragments, validates that every atom has a uni
 - RDKit and PySCF available in the Python environment.
 - Optional: CuPy and GPU4PySCF available in the Python environment for GPU-accelerated PySCF steps when a CUDA device is visible to the process.
 - `libraries.linker_dir` set when `output.directory = "library"`.
-- `amber.ambertools_home` set so OL15 reference charges can be read from `dat/leap/lib/DNA.OL15.lib`.
+- `amber.ambertools_home` set so DNA reference charges can be read from `dat/leap/lib/` (`ff-nucleic-OL24.lib`, `ff-nucleic-OL21.lib`, or `DNA.OL15.lib`).
 
 ## User Input Required
 
@@ -46,7 +46,7 @@ This gives the full (chemically saturated) linker molecule, which will be used f
  [CH3:1][C:2](=[O:3])[CH2:4][CH2:5][O:6][CH2:7][CH2:8][O:9][P:10](=[O:11])([O-:12])[O:13][CH3:14]
  ```
 
- For the RESP charge fitting the charges for `dna_cap` will be constrained to match the DNA `forcefield` in `[parameterization.restraints]`, e.g. OL15. 
+ For the RESP charge fitting the charges for `dna_cap` will be constrained to match the DNA `forcefield` in `[parameterization.restraints]`, e.g. `OL24` (or `OL21`, `OL15`). 
  This is designed so as to match the physics of the DNA forcefield around the DNA-like atoms of the linker molecules in close porximity to the DNA. 
 
  Note the each dye has **two** attachment via a linker to the DNA, so even though both linkers have identical core chemistry, they differ in the way we need to handle the attachment to DNA because of the differences in 3' and 5' residue atoms in typical DNA `.pdb` files, i.e. their individual dna_cap will differ
@@ -85,7 +85,7 @@ charge_method = "resp"
 forcefield = "gaff2"
 
 [parameterization.restraints]
-forcefield = "OL15"
+forcefield = "OL24"
 ```
 
 This is a syntax example only. The mapped atoms and boundaries must match the actual linker chemistry.
@@ -99,12 +99,12 @@ This is a syntax example only. The mapped atoms and boundaries must match the ac
 | `[component].code` | optional for current-directory output; required for library output | `L03`/`L05` residue names when omitted | Library identifier. When supplied, final residue names are `<code>3` and `<code>5`. |
 | `[structure].dye_cap` | required | none | Mapped SMILES fragment representing the dye-side temporary cap. |
 | `[structure].core` | required | none | Mapped SMILES fragment for the retained linker residue. |
-| `[structure].dna_cap` | required | none | Mapped SMILES fragment representing the DNA-side cap. Current charge-restraint inference expects an OL15-like phosphate topology. |
+| `[structure].dna_cap` | required | none | Mapped SMILES fragment representing the DNA-side cap. Current charge-restraint inference expects a standard OL-family phosphate topology. |
 | `[structure.boundaries.<variant>].dye` | required | none | Two mapped atom IDs defining the bond between the dye cap and retained residue. The atoms must exist and be bonded. |
 | `[structure.boundaries.<variant>].dna` | required | none | Two mapped atom IDs defining the bond between the retained residue and DNA cap. The atoms must exist and be bonded. |
 | `[parameterization].charge_method` | optional | `"resp"` | Only `"resp"` is supported. |
 | `[parameterization].forcefield` | optional | `"gaff2"` | Amber/GAFF atom typing passed to AmberTools. |
-| `[parameterization.restraints].forcefield` | required | none | Reference force field for fixed RESP restraints. Current implementation supports `"OL15"`. |
+| `[parameterization.restraints].forcefield` | required | none | Reference force field for fixed RESP restraints. Current implementation supports `"OL24"`, `"OL21"`, and `"OL15"`. |
 | `[qm].basis` or `[qm.geometry].basis` | optional | `"6-31g(d)"` | Basis for geometry optimization. |
 | `[qm].maxsteps` or `[qm.geometry].maxsteps` | optional | `100` | Maximum geometry optimization steps. |
 | `[qm].classical_preopt` | optional | `false` | If true, RDKit MMFF/UFF pre-optimization is run. |
@@ -136,4 +136,4 @@ Use `output.cleanup = "none"` while developing a new linker. Use library output 
 
 ## Limitations / Troubleshooting
 
-Only RESP fitting is supported. Charge-restraint loading currently supports OL15. `custom` DNA-cap topologies that cannot be mapped to OL15 atom names will fail validation during charge loading.
+Only RESP fitting is supported. Charge-restraint loading currently supports `"OL24"`, `"OL21"`, and `"OL15"`. `custom` DNA-cap topologies that cannot be mapped to standard DNA phosphate atom names will fail validation during charge loading.

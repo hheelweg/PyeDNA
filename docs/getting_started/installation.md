@@ -90,7 +90,7 @@ The configured Amber/pmemd installation must provide the executable required by 
 > 
 > The specification of the two Amber home directories is related to the split of relevant executables between AmberTools26 and licensed Amber26. This might be subject to change for future Amber versions.
 
-PyeDNA resolves AmberTools data from `ambertools_home`. It directly reads `dat/leap/lib/DNA.OL15.lib` for OL15 reference atom charges during linker RESP restraint generation, and `tleap` loads DNA force-field data through `leaprc.DNA.OL15`. Users do not configure individual OL15 data files such as `frcmod.DNA.OL15` as separate PyeDNA runtime settings.
+PyeDNA resolves AmberTools data from `ambertools_home`. By default it uses `OL24` (`dat/leap/lib/ff-nucleic-OL24.lib` for linker RESP restraint reference charges and `leaprc.DNA.OL24` in `tleap`), and also supports `OL21` (`ff-nucleic-OL21.lib` / `leaprc.DNA.OL21`) and `OL15` (`DNA.OL15.lib` / `leaprc.DNA.OL15`). Users do not configure individual `.frcmod` data files such as `ff-nucleic-OL24.frcmod` as separate PyeDNA runtime settings.
 
 
 ### HADDOCK3 and ACPYPE
@@ -210,7 +210,7 @@ pyedna config show
 pyedna config check
 ```
 
-`pyedna config check` validates the config file, configured directories, required AmberTools executables, required `pmemd`, optional mapped Amber executables such as `pmemd.MPI` and `pmemd.cuda`, required AmberTools OL15 data files, `<nab.home>/bin/nab`, `gcc`, `CONDA_PREFIX`, and `$CONDA_PREFIX/lib/libgfortran.so`.
+`pyedna config check` validates the config file, configured directories, required AmberTools executables, required `pmemd`, optional mapped Amber executables such as `pmemd.MPI` and `pmemd.cuda`, required AmberTools OL24 data files (and optional OL21/OL15 data files), `<nab.home>/bin/nab`, `gcc`, `CONDA_PREFIX`, and `$CONDA_PREFIX/lib/libgfortran.so`.
  More information can be found in the [configuration.md](configuration.md). 
 
  > **Important**

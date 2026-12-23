@@ -4,7 +4,7 @@ PyeDNA combines DNA force fields, small-molecule force fields, charge fitting, a
 
 ## DNA Force Fields
 
-The current examples and defaults use `OL15`, which PyeDNA converts to the `tleap` source `leaprc.DNA.OL15`. Linker charge-restraint inference currently reads reference charges from `dat/leap/lib/DNA.OL15.lib` under the configured AmberTools root.
+The current examples and defaults use `OL24`, which PyeDNA converts to the `tleap` source `leaprc.DNA.OL24`. `OL21` (`leaprc.DNA.OL21`) and `OL15` (`leaprc.DNA.OL15`) are also supported as options. Linker charge-restraint inference reads reference charges from the corresponding AmberTools library under `dat/leap/lib/` (`ff-nucleic-OL24.lib`, `ff-nucleic-OL21.lib`, or `DNA.OL15.lib`).
 
 ## GAFF / GAFF2
 
@@ -12,7 +12,7 @@ Dyes and linkers are treated as small molecules using Amber/GAFF-style atom typi
 
 ## RESP Charges
 
-The component workflows currently support RESP charge fitting. PyeDNA computes an electrostatic potential from an optimized capped molecule and runs two-stage Amber RESP fitting. Dye fitting constrains the uncapped core group to the target formal charge. Linker fitting uses fixed charge restraints inferred from an OL15-like DNA cap and a group charge restraint for the retained linker residue.
+The component workflows currently support RESP charge fitting. PyeDNA computes an electrostatic potential from an optimized capped molecule and runs two-stage Amber RESP fitting. Dye fitting constrains the uncapped core group to the target formal charge. Linker fitting uses fixed charge restraints inferred from a standard OL-family DNA cap and a group charge restraint for the retained linker residue.
 
 > **AUTHOR INPUT REQUIRED**
 >

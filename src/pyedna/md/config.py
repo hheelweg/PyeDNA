@@ -6,6 +6,8 @@ import ast
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pyedna.config import DEFAULT_DNA_FORCEFIELD
+
 try:
     import tomllib
 except ImportError:
@@ -257,7 +259,7 @@ class BarostatConfig:
 class AmberPreparationConfig:
     """Store tleap force-field and solvation settings owned by MD."""
 
-    dna_forcefield: str = "OL15"
+    dna_forcefield: str = DEFAULT_DNA_FORCEFIELD
     dye_forcefield: str = "gaff2"
     water_forcefield: str = "tip3p"
     water_model: str | None = None

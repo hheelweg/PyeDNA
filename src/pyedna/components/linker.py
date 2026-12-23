@@ -39,9 +39,9 @@ class ChargeRestraints:
     forcefield: str
 
     @classmethod
-    def from_config(cls, config):
+    def from_config(cls, cfg):
         """Create RESP charge restraints from the TOML restraint table."""
-        return cls(forcefield=config["forcefield"])
+        return cls(forcefield=config.normalize_dna_forcefield(cfg["forcefield"]))
 
 
 class LinkerDefinition:
@@ -420,24 +420,24 @@ class LinkerDefinition:
             if neighbor.GetSymbol() == "H"
         ]
 
-    def _ol15_inference_error(self, message):
-        """Raise a consistent OL15 inference error."""
+    def _dna_cap_inference_error(self, message):
+        """Raise a consistent DNA-cap charge-map inference error."""
         raise ValueError(
-            "DNA-cap topology cannot be automatically mapped to OL15: "
+            "DNA-cap topology cannot be automatically mapped to DNA force field: "
             f"{message}"
         )
 
-    def infer_ol15_charge_map(self):
-        """Infer RESP atom indices to OL15 atom names from DNA-cap topology."""
+    def infer_dna_cap_charge_map(self):
+        """Infer RESP atom indices to DNA force-field atom names from DNA-cap topology."""
         from rdkit import Chem
 
         if self.mol is None:
             self.validate()
 
-        # SMILES atom maps define topology; OL15 atom names are inferred here.
+        # SMILES atom maps define topology; DNA atom names are inferred here.
         cap_mol = Chem.MolFromSmiles(self.dna_cap)
         if cap_mol is None:
-            self._ol15_inference_error("could not parse DNA-cap SMILES")
+            self._dna_cap_inference_error("could not parse DNA-cap SMILES")
 
         cap_maps = {
             atom.GetAtomMapNum()
@@ -450,7 +450,7 @@ class LinkerDefinition:
         ]
 
         if len(p_atoms) != 1:
-            self._ol15_inference_error(
+            self._dna_cap_inference_error(
                 f"expected exactly one phosphorus, found {len(p_atoms)}"
             )
 
@@ -461,7 +461,7 @@ class LinkerDefinition:
         ]
 
         if len(oxygens) != 4:
-            self._ol15_inference_error(
+            self._dna_cap_inference_error(
                 f"expected four oxygen neighbors around phosphorus, found {len(oxygens)}"
             )
 
@@ -493,18 +493,18 @@ class LinkerDefinition:
         required = {"P", "OP1", "OP2", "O3'", "O5'", "C5'"}
         missing = required - set(mapping.values())
         if missing:
-            self._ol15_inference_error(
-                f"missing inferred OL15 atoms: {', '.join(sorted(missing))}"
+            self._dna_cap_inference_error(
+                f"missing inferred DNA-cap atoms: {', '.join(sorted(missing))}"
             )
 
         if sorted(ester_oxygen_names) != ["O3'", "O5'"]:
-            self._ol15_inference_error(
+            self._dna_cap_inference_error(
                 "expected two phosphate ester oxygens connected to carbon"
             )
 
         hydrogens = self._hydrogen_neighbors(terminal_carbon.GetAtomMapNum())
         if len(hydrogens) != 3:
-            self._ol15_inference_error(
+            self._dna_cap_inference_error(
                 f"expected three hydrogens on terminal C5' carbon, found {len(hydrogens)}"
             )
 
@@ -513,20 +513,18 @@ class LinkerDefinition:
 
         return mapping
 
+    # Backwards-compatible alias for earlier callers.
+    infer_ol15_charge_map = infer_dna_cap_charge_map
+
     def load_charges(self):
         """Load reference forcefield charges for RESP restraints."""
-        import os
         import re
 
         restraints = self.charge_restraints
         forcefield = restraints.forcefield
 
-        # (1) Read the supported Amber reference library.
-        # TODO : maybe link the OL15 library a bit more robustly? 
-        if forcefield.upper() == "OL15":
-            lib_file = config.amber_data_path("dat", "leap", "lib", "DNA.OL15.lib")
-        else:
-            raise ValueError(f"Unsupported charge forcefield: {forcefield}")
+        # (1) Read the supported Amber DNA reference library.
+        lib_file = config.dna_forcefield_lib(forcefield)
 
         text = lib_file.read_text()
 
@@ -554,10 +552,10 @@ class LinkerDefinition:
 
         charges = {}
 
-        # (3) Infer OL15 atom names from the mapped DNA-cap topology.
-        charge_map = self.infer_ol15_charge_map()
+        # (3) Infer DNA atom names from the mapped DNA-cap topology.
+        charge_map = self.infer_dna_cap_charge_map()
 
-        # (4) Assign fixed RESP charges from inferred OL15 atom names.
+        # (4) Assign fixed RESP charges from inferred DNA atom names.
         for resp_idx, ff_atom in charge_map.items():
             if ff_atom not in ff_charges:
                 raise KeyError(f"{ff_atom} not found in {forcefield}")

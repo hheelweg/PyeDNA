@@ -64,7 +64,7 @@ pyedna config check
 - required AmberTools executables `antechamber`, `parmchk2`, `resp`, `respgen`, `sander`, and `tleap` exist;
 - required pmemd executable `pmemd` exists;
 - optional mapped Amber executables such as `cpptraj`, `pmemd.MPI`, `pmemd.cuda`, and `prepgen` are reported when present;
-- AmberTools data files `dat/leap/lib/DNA.OL15.lib` and `dat/leap/cmd/leaprc.DNA.OL15` exist;
+- AmberTools data files `dat/leap/lib/ff-nucleic-OL24.lib` and `dat/leap/cmd/leaprc.DNA.OL24` exist (optional OL21 and OL15 data files are also reported when present);
 - `gcc`, `CONDA_PREFIX`, and `$CONDA_PREFIX/lib/libgfortran.so` are available for NAB.
 
 ## Scientific Config Files

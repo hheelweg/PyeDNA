@@ -46,7 +46,7 @@ structure_directory = "structures"
 structures = [1]
 
 [amber]
-dna_forcefield = "OL15"
+dna_forcefield = "OL24"
 dye_forcefield = "gaff2"
 water_forcefield = "tip3p"
 solvent_padding = 20.0
@@ -116,7 +116,7 @@ cleanup = "standard"
 
 | Field | Required | Default | Meaning and constraints |
 | --- | --- | --- | --- |
-| `dna_forcefield` | optional | `"OL15"` | DNA force-field identifier passed through PyeDNA's tleap source mapping. |
+| `dna_forcefield` | optional | `"OL24"` | DNA force-field identifier (`"OL24"`, `"OL21"`, or `"OL15"`) passed through PyeDNA's tleap source mapping. |
 | `dye_forcefield` | optional | `"gaff2"` | Dye/linker force-field identifier; must match generated/library component files. |
 | `water_forcefield` | optional | `"tip3p"` | Water model/force-field selector. `"tip3p"` sources `leaprc.water.tip3p` and uses `TIP3PBOX` for `solvateBox`. |
 | `water_model` | optional | none | Legacy compatibility override for the solvent box selector. Prefer `water_forcefield`. |

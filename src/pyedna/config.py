@@ -58,6 +58,14 @@ PMEMD_EXECUTABLES = {
     "pmemd.cuda",
 }
 
+DEFAULT_DNA_FORCEFIELD = "OL24"
+
+DNA_FORCEFIELD_FILES = {
+    "OL15": ("leaprc.DNA.OL15", "DNA.OL15.lib"),
+    "OL21": ("leaprc.DNA.OL21", "ff-nucleic-OL21.lib"),
+    "OL24": ("leaprc.DNA.OL24", "ff-nucleic-OL24.lib"),
+}
+
 
 def _get_path(data: dict, section: str, key: str) -> Path:
     try:
@@ -146,6 +154,30 @@ def amber_data_path(*parts: str) -> Path:
         raise RuntimeError(f"AmberTools data file not found: {path}")
 
     return path
+
+
+def normalize_dna_forcefield(forcefield: str) -> str:
+    """Return canonical DNA force-field ID (e.g. 'OL24') from compact or leaprc form."""
+    value = str(forcefield).strip()
+    lower = value.lower()
+    if lower.startswith("leaprc.dna."):
+        value = value[len("leaprc.dna."):]
+    elif lower.startswith("leaprc."):
+        value = value[len("leaprc."):]
+    canonical = value.upper()
+    return canonical if canonical in DNA_FORCEFIELD_FILES else value
+
+
+def dna_forcefield_lib(forcefield: str) -> Path:
+    """Return the AmberTools .lib path for a supported DNA force field."""
+    key = normalize_dna_forcefield(forcefield)
+    if key not in DNA_FORCEFIELD_FILES:
+        supported = ", ".join(DNA_FORCEFIELD_FILES)
+        raise ValueError(
+            f"Unsupported DNA forcefield: {forcefield!r} (supported: {supported})"
+        )
+    _, lib_name = DNA_FORCEFIELD_FILES[key]
+    return amber_data_path("dat", "leap", "lib", lib_name)
 
 
 def _prepend_env_path(env: dict[str, str], key: str, path: Path) -> None:

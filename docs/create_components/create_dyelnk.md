@@ -32,7 +32,7 @@ The molecular order in the assembled component is 5' linker, dye, then 3' linker
 dye = "CY3"
 linker = "DE"
 dye_forcefield = "gaff2"
-dna_forcefield = "OL15"
+dna_forcefield = "OL24"
 ```
 
 This example uses the `CY3` dye and `DE` linker names from the sample `create_dye` and `create_linker` configurations. The corresponding component files must already exist in `libraries.dye_dir` and `libraries.linker_dir`.
@@ -44,7 +44,7 @@ This example uses the `CY3` dye and `DE` linker names from the sample `create_dy
 | `[dyelnk].dye` | required | none | Name/code of an existing dye in `libraries.dye_dir`. |
 | `[dyelnk].linker` | required | none | Name/code of an existing linker in `libraries.linker_dir`. |
 | `[dyelnk].dye_forcefield` | optional | `"gaff2"` | Library subdirectory identifier for the dye/linker force field. `leaprc.*` prefixes are normalized. |
-| `[dyelnk].dna_forcefield` | optional | `"OL15"` | Library subdirectory identifier for the DNA force field. |
+| `[dyelnk].dna_forcefield` | optional | `"OL24"` | Library subdirectory identifier for the DNA force field (`"OL24"`, `"OL21"`, or `"OL15"`). |
 
 
 ## Generated Outputs

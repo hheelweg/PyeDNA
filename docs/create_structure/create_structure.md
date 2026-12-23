@@ -79,7 +79,7 @@ linker = "DE"
 residue = 11
 
 [forcefield]
-dna = "OL15"
+dna = "OL24"
 attachments = "gaff2"
 
 [docking]
@@ -149,7 +149,7 @@ This is the preferred user-facing place to select force fields for `create_struc
 
 | Field | Required | Default | Meaning and constraints |
 | --- | --- | --- | --- |
-| `dna` | optional | `"OL15"` | DNA force-field identifier. Compact values such as `"OL15"` are expanded internally to the corresponding `tleap` source. |
+| `dna` | optional | `"OL24"` | DNA force-field identifier (`"OL24"`, `"OL21"`, or `"OL15"`). Compact values such as `"OL24"` are expanded internally to the corresponding `tleap` source. |
 | `attachments` | optional | `"gaff2"` | Dye/linker force-field identifier. This must match the library layout under `libraries.dye_dir` and `libraries.linker_dir`. |
 
 Do not use `forcefield.components`; the parser will reject it and ask for `forcefield.attachments`.

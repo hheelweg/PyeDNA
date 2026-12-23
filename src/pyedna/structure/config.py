@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 from .clusterer import PAIR_FEATURES, WEIGHT_MODES
+from pyedna.config import DEFAULT_DNA_FORCEFIELD
 
 try:
     import tomllib
@@ -112,7 +113,7 @@ class ClusterConfig:
 class AmberConfig:
     """Store internal force-field defaults used during structure preparation."""
 
-    dna_forcefield: str = "OL15"
+    dna_forcefield: str = DEFAULT_DNA_FORCEFIELD
     dye_forcefield: str = "gaff2"
     water_forcefield: str = "leaprc.water.tip3p"
     water_model: str = "TIP3P"

@@ -5,7 +5,12 @@ import pandas as pd
 import re
 import subprocess
 
-from pyedna.config import amber_environment, amber_executable, get_config
+from pyedna.config import (
+    DEFAULT_DNA_FORCEFIELD,
+    amber_environment,
+    amber_executable,
+    get_config,
+)
 from pyedna.structure.config import DyePlacement
 from pyedna.structure.attachments import (
     DyeLinkerConfig,
@@ -21,7 +26,7 @@ class AmberSetup:
     def __init__(self, input_pdb, output_name, workdir=".", source_workdir=None,
                 bond_file=None, water_model=None, water_box=None,
                 solvent_padding=20.0, positive_ion="Na+", negative_ion="Cl-",
-                neutralize=True, dna_forcefield="OL15",
+                neutralize=True, dna_forcefield=DEFAULT_DNA_FORCEFIELD,
                 dye_forcefield="gaff2", water_forcefield="tip3p",
                 structure_config=None, dye_dir=None, lnk_dir=None):
 
