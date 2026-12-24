@@ -7,6 +7,8 @@ from pathlib import Path
 from pyedna.config import (
     AMBERTOOLS_EXECUTABLES,
     CONFIG_PATH,
+    DEFAULT_DNA_FORCEFIELD,
+    DNA_FORCEFIELD_FILES,
     PMEMD_EXECUTABLES,
     amber_data_path,
     amber_executable,
@@ -126,9 +128,10 @@ def check_config() -> None:
             check(f"pmemd executable {name} exists", False, str(exc))
         else:
             check(f"pmemd executable {name} exists", True, str(executable))
+    default_leaprc, default_lib = DNA_FORCEFIELD_FILES[DEFAULT_DNA_FORCEFIELD]
     for label, parts in (
-        ("AmberTools DNA.OL15.lib exists", ("dat", "leap", "lib", "DNA.OL15.lib")),
-        ("AmberTools leaprc.DNA.OL15 exists", ("dat", "leap", "cmd", "leaprc.DNA.OL15")),
+        (f"AmberTools {default_lib} exists", ("dat", "leap", "lib", default_lib)),
+        (f"AmberTools {default_leaprc} exists", ("dat", "leap", "cmd", default_leaprc)),
     ):
         try:
             data_file = amber_data_path(*parts)
@@ -136,6 +139,19 @@ def check_config() -> None:
             check(label, False, str(exc))
         else:
             check(label, True, str(data_file))
+    for ff_name, (leaprc, lib_name) in DNA_FORCEFIELD_FILES.items():
+        if ff_name == DEFAULT_DNA_FORCEFIELD:
+            continue
+        for label, parts in (
+            (f"optional AmberTools {lib_name} exists", ("dat", "leap", "lib", lib_name)),
+            (f"optional AmberTools {leaprc} exists", ("dat", "leap", "cmd", leaprc)),
+        ):
+            try:
+                data_file = amber_data_path(*parts)
+            except RuntimeError:
+                continue
+            else:
+                check(label, True, str(data_file))
     optional = sorted(
         name
         for name in (AMBERTOOLS_EXECUTABLES | PMEMD_EXECUTABLES)

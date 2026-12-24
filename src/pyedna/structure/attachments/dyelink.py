@@ -12,7 +12,13 @@ from rdkit.Chem import AllChem
 from scipy.spatial.distance import cdist
 from scipy.spatial.transform import Rotation
 
-from pyedna.config import amber_environment, amber_executable, get_config
+from pyedna.config import (
+    DEFAULT_DNA_FORCEFIELD,
+    amber_environment,
+    amber_executable,
+    get_config,
+    normalize_dna_forcefield,
+)
 
 try:
     import tomllib
@@ -92,21 +98,16 @@ def _mol2_frcmod(path):
 
 def forcefield_id(forcefield):
     """Return the library-directory identifier for an Amber forcefield."""
-    value = str(forcefield)
-    if value.startswith("leaprc.DNA."):
-        return value.removeprefix("leaprc.DNA.")
-    if value.startswith("leaprc."):
-        return value.removeprefix("leaprc.")
-    return value
+    return normalize_dna_forcefield(forcefield)
 
 
 def tleap_source(forcefield, family):
     """Return the tleap source file for a compact forcefield identifier."""
-    value = str(forcefield)
+    value = str(forcefield).strip()
+    if family == "dna":
+        return f"leaprc.DNA.{normalize_dna_forcefield(value)}"
     if value.startswith("leaprc."):
         return value
-    if family == "dna":
-        return f"leaprc.DNA.{value}"
     if family == "water":
         return f"leaprc.water.{value}"
     return f"leaprc.{value}"
@@ -800,7 +801,7 @@ class DyeLinkerConfig:
             dye,
             linker,
             dye_forcefield=dyelnk.get("dye_forcefield", "gaff2"),
-            dna_forcefield=dyelnk.get("dna_forcefield", "OL15"),
+            dna_forcefield=dyelnk.get("dna_forcefield", DEFAULT_DNA_FORCEFIELD),
         )
 
     @classmethod
@@ -809,7 +810,7 @@ class DyeLinkerConfig:
         dye,
         linker,
         dye_forcefield="gaff2",
-        dna_forcefield="OL15",
+        dna_forcefield=DEFAULT_DNA_FORCEFIELD,
         dye_dir=None,
         lnk_dir=None,
     ):

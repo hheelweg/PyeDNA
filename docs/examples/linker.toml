@@ -26,8 +26,8 @@ charge_method = "resp"
 forcefield = "gaff2"
 
 [parameterization.restraints]
-# DNA-cap reference charges come from OL15.
-forcefield = "OL15"
+# DNA-cap reference charges come from OL24 (OL21 and OL15 are also supported).
+forcefield = "OL24"
 
 [output]
 # Write into the run directory and remove scratch files.

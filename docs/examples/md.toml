@@ -6,7 +6,7 @@ structures = [1]
 
 [amber]
 # Amber/tleap preparation settings applied to each selected structure.
-dna_forcefield = "OL15"
+dna_forcefield = "OL24"
 dye_forcefield = "gaff2"
 water_forcefield = "tip3p"
 solvent_padding = 20.0

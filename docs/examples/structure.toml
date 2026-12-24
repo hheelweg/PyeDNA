@@ -24,7 +24,7 @@ residue = 11
 
 [forcefield]
 # Force fields used while assembling DNA/linker/dye components.
-dna = "OL15"
+dna = "OL24"
 attachments = "gaff2"
 
 [docking]
