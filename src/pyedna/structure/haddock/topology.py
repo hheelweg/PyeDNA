@@ -10,6 +10,7 @@ import MDAnalysis as mda
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
+from ..attachments.dyelink import _load_mol2
 from ..pdb import set_chain_and_segid
 
 
@@ -64,7 +65,7 @@ def _get_elements(universe):
 
 
 def _write_mapping(original_mol2, haddock_pdb, output_csv, max_distance=0.1):
-    original = mda.Universe(original_mol2)
+    original = _load_mol2(original_mol2)
     haddock = mda.Universe(haddock_pdb)
 
     if len(original.atoms) != len(haddock.atoms):

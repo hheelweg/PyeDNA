@@ -1,0 +1,21 @@
+# parmchk2 atom-type correspondence for the Cy3 core types.
+# yq: c5 has no torsions in gaff2.dat, so c3 is listed as well (as stock parmchk2 does for c5).
+# Used only to guess terms that are not fitted.
+#   atomtype    improper_flag group_id  mass    equivalent_flag  atomic_num
+PARM	yn	1		0	14.01	0	7
+EQUA	na
+PARM	yb	1		0	12.01	0	6
+EQUA	ca
+PARM	ym	1		0	12.01	0	6
+EQUA	ca
+PARM	yc	1		0	12.01	0	6
+EQUA	ca
+PARM	y3	1		0	12.01	0	6
+EQUA	ca
+PARM	y7	1		0	12.01	0	6
+EQUA	ca
+PARM	yq	0		3	12.01	0	6
+EQUA	c5
+EQUA	c3
+PARM	yk	0		3	12.01	0	6
+EQUA	c3

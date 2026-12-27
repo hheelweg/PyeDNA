@@ -1,0 +1,10 @@
+addAtomTypes {
+  { "y3" "C" "sp2" }
+  { "y7" "C" "sp2" }
+  { "yb" "C" "sp2" }
+  { "yc" "C" "sp2" }
+  { "yk" "C" "sp3" }
+  { "ym" "C" "sp2" }
+  { "yn" "N" "sp2" }
+  { "yq" "C" "sp3" }
+}

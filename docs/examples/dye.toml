@@ -2,7 +2,7 @@
 # Reusable dye component metadata.
 type = "dye"
 name = "Cy3"
-code = "CY3"
+code = "C3G"
 
 [structure]
 # Uncapped dye core with mapped linker attachment atoms.

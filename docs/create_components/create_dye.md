@@ -42,7 +42,7 @@ CC1(C)C2=CC=CC=C2[N:1]/C1=C\C=C\C(C3(C)C)=[N+:2]C4=C3C=CC=C4
 [component]
 type = "dye"
 name = "Cy3"
-code = "CY3"
+code = "C3G"
 
 [structure]
 core_smiles = 'CC1(C)C2=CC=CC=C2[N:1]/C1=C\C=C\C(C3(C)C)=[N+:2]C4=C3C=CC=C4'

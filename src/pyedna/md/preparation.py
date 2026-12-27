@@ -334,6 +334,10 @@ class AmberSetup:
 
         for dye in self.dye_definitions.values():
             lines.append(f"# {dye.name}")
+            for mol2 in dye.mol2_templates:
+                leap = Path(mol2).with_suffix(".leap")
+                if leap.exists():
+                    lines.append(leap.read_text().rstrip("\n"))
 
             for mol2 in dye.mol2_templates:
                 lines.append(f"{mol2.stem} = loadMol2 {self._tleap_read_path(mol2)}")

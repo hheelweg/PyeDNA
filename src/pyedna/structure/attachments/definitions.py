@@ -65,6 +65,16 @@ class DyeDefinition:
         frcmods = [path.with_suffix(".frcmod") for path in mol2_templates]
         frcmods.append(dyelnk.linker_connect_frcmod)
         frcmods.append(linked_frcmod)
+        if dyelnk.dye_mol2.with_suffix(".atc").exists():
+            # Dye with its own (non-GAFF) atom types: load parmchk2 guesses of the
+            # linked MOL2 first so fitted terms in the dye frcmod (loaded last)
+            # take precedence in tleap.
+            dye_frcmod = dyelnk.dye_mol2.with_suffix(".frcmod")
+            frcmods = (
+                [linked_frcmod]
+                + [f for f in frcmods if f not in (linked_frcmod, dye_frcmod)]
+                + [dye_frcmod]
+            )
         attachment = {
             end: AttachmentAtom(resname=resname, resid=resid, atom=atom)
             for end, (resname, resid, atom)
