@@ -173,10 +173,12 @@ class TestCy3Cy5Refit(unittest.TestCase):
         )
         with TemporaryDirectory() as tmpdir:
             work = Path(tmpdir)
+            assembled = work / "assembled.pdb"
+            assembled.write_text("END\n")
             out = cfg.write_tleap_input(
-                work / "assembled.pdb",
-                work / "linked.mol2",
+                assembled,
                 output_file=work / "tleap_dyelnk.in",
+                mol2_output=work / "linked.mol2",
             )
             text = out.read_text()
             self.assertIn("addAtomTypes", text)
