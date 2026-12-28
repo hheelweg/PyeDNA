@@ -1340,6 +1340,11 @@ class DyeLinkerConfig:
         )
         override_block = f"\n{override_lines}\n" if override_lines else ""
 
+        # When custom linker retyping is active, beta-atom junction angles/dihedrals
+        # (e.g. yk-c3-os in DE) are filled by parmchk2 in the next step, so skip
+        # premature `check dyelnk` before linked.frcmod exists.
+        check_line = "" if self.linker_type_overrides else "check dyelnk\n"
+
         text = f"""source {tleap_source(self.dye_forcefield, "small")}
 {dye_library_leap(self.dye_mol2)}
 loadAmberParams "{frc3}"
@@ -1356,8 +1361,7 @@ dyelnk = loadPdb "{assembled_pdb}"
 bond dyelnk.1.{self.linker5_3connect} dyelnk.2.{dye5_atom}
 bond dyelnk.2.{dye3_atom} dyelnk.3.{self.linker3_5connect}
 
-check dyelnk
-charge dyelnk
+{check_line}charge dyelnk
 
 saveMol2 dyelnk "{mol2_output}" 1
 
