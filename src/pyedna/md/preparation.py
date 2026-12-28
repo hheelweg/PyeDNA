@@ -332,30 +332,80 @@ class AmberSetup:
             "",
         ]
 
+        seen_leaps = set()
+        seen_mol2s = set()
+        standard_frcmods = []
+        custom_dye_frcmods = []
+        seen_frcmods = set()
+        legacy_mappings = []
+
         for dye in self.dye_definitions.values():
-            lines.append(f"# {dye.name}")
             for mol2 in dye.mol2_templates:
                 leap = Path(mol2).with_suffix(".leap")
-                if leap.exists():
+                leap_resolved = leap.resolve()
+                if leap.exists() and leap_resolved not in seen_leaps:
+                    seen_leaps.add(leap_resolved)
                     lines.append(leap.read_text().rstrip("\n"))
 
-            for mol2 in dye.mol2_templates:
-                lines.append(f"{mol2.stem} = loadMol2 {self._tleap_read_path(mol2)}")
-
-            for frcmod in dye.frcmods:
-                lines.append(f"loadAmberParams {self._tleap_read_path(frcmod)}")
-
-            for mapping in dye.read_amber_mapping():
-                lines.append(f"set {mapping.resname}.1.{mapping.atom} type {mapping.type}")
-                lines.append(f"set {mapping.resname}.1.{mapping.atom} name {mapping.name}")
-
+        if seen_leaps:
             lines.append("")
 
+        for dye in self.dye_definitions.values():
+            for mol2 in dye.mol2_templates:
+                mol2_resolved = self._tleap_read_path(mol2)
+                if mol2_resolved not in seen_mol2s:
+                    seen_mol2s.add(mol2_resolved)
+                    lines.append(f"{mol2.stem} = loadMol2 {mol2_resolved}")
+
+            for frcmod in dye.frcmods:
+                frcmod_resolved = self._tleap_read_path(frcmod)
+                if frcmod_resolved in seen_frcmods:
+                    continue
+                seen_frcmods.add(frcmod_resolved)
+                if Path(frcmod).with_suffix(".atc").exists():
+                    custom_dye_frcmods.append(frcmod_resolved)
+                else:
+                    standard_frcmods.append(frcmod_resolved)
+
+            legacy_mappings.extend(dye.read_amber_mapping())
+
+        if seen_mol2s:
+            lines.append("")
+
+        for frcmod_resolved in standard_frcmods + custom_dye_frcmods:
+            lines.append(f"loadAmberParams {frcmod_resolved}")
+
+        for mapping in legacy_mappings:
+            lines.append(f"set {mapping.resname}.1.{mapping.atom} type {mapping.type}")
+            lines.append(f"set {mapping.resname}.1.{mapping.atom} name {mapping.name}")
+
         lines += [
+            "",
             f"mol = loadPdb {self._tleap_read_path(self.amber_pdb)}",
             "",
-            "# DNA-dye, dye-dye and internal composite-dye bonds",
         ]
+
+        dye_sources = sorted(
+            (set(self.bonds["source1"]) | set(self.bonds["source2"])) - {"DNA"}
+        )
+        override_lines = []
+        for source in dye_sources:
+            dye_name = str(source).rsplit("_", 1)[0]
+            dye = self.dye_definitions.get(dye_name)
+            if dye is None or not dye.linker_type_overrides:
+                continue
+            for override in dye.linker_type_overrides:
+                final_resid = self._final_resid_for_mapping(source, override)
+                override_lines.append(
+                    f"set mol.{final_resid}.{override.atom} type {override.type}"
+                )
+
+        if override_lines:
+            lines.append("# Dye-specific linker boundary atom types")
+            lines.extend(override_lines)
+            lines.append("")
+
+        lines.append("# DNA-dye, dye-dye and internal composite-dye bonds")
 
         for _, bond in self.bonds.iterrows():
             atom1 = self._amber_atom_name(

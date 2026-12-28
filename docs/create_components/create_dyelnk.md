@@ -35,7 +35,7 @@ dye_forcefield = "gaff2"
 dna_forcefield = "OL24"
 ```
 
-This example uses the stock GAFF2 `C3G` dye and `DE` linker names from the sample `create_dye` and `create_linker` configurations. For the DFT-refitted cyanine dyes, pair `CY3` with `CK` and `CY5` with `ZK`. The corresponding component files must already exist in `libraries.dye_dir` and `libraries.linker_dir`.
+This example uses the stock GAFF2 `C3G` dye and `DE` linker names from the sample `create_dye` and `create_linker` configurations. The DFT-refitted `CY3` and `CY5` dyes also work directly with stock `-CH2-` linkers (`C3`, `C6`, `DE`). The corresponding component files must already exist in `libraries.dye_dir` and `libraries.linker_dir`.
 
 ## Configuration Reference
 
@@ -77,14 +77,9 @@ On HPC systems, scheduler scripts may wrap this CLI command.
 
 The public TOML interface currently exposes only component names and force-field identifiers. Linker conformer count is an internal default in the called Python method.
 
-## Using Other Linkers with Refitted `CY3` / `CY5`
+## Automatic Linker Retyping for Refitted `CY3` / `CY5`
 
-The bundled `CK` and `ZK` linkers are copies of the stock `C3` linker with the dye-attaching `-CH2-` retyped so Amber matches the DFT-refitted N–C terms in `CY3.frcmod` (`yn-yk`) and `CY5.frcmod` (`zn-zk`). To use another `-CH2-`-terminated linker (such as `C6` or `DE`) with refitted `CY3` or `CY5`:
-
-1. Choose a new 2-character linker code (so 3'/5' residue names stay 3 characters, e.g. `Y6`/`Z6` for `C6`).
-2. Copy the stock linker's `gaff2/<dna_forcefield>/` directory to `libraries.linker_dir/<new_code>/gaff2/<dna_forcefield>/` and rename the files and residue names inside the `.mol2` files (`<code>3`, `<code>5`).
-3. In both `*3.mol2` and `*5.mol2`, change the dye-connecting carbon (`5CONNECT` in `*3.mol2`, `3CONNECT` in `*5.mol2`) from `c3` to `yk` (for `CY3`) or `zk` (for `CY5`), and change its two bonded hydrogens from `hc` to `hx`.
-4. Keep `.attach` and `.frcmod` contents as-is; any remaining junction terms are supplied by `CY3.frcmod`/`CY5.frcmod` or `parmchk2` via `<dye>.atc` and `gaff2.dat`.
+Refitted dyes with custom atom types (`CY3`, `CY5`) ship an optional `<dye>.linker_types.toml` next to `<dye>.mol2` that maps the linker's dye-attaching `-CH2-` (`c3` → `yk`/`zk`, bonded `hc` → `hx`). During dye-linker assembly and MD preparation, PyeDNA validates that the linker attaches via a `c3` carbon with `hc` hydrogens and applies the retyping automatically per attachment — so `C3`, `C6`, `DE`, and any future `-CH2-` linker work directly with `CY3` and `CY5` without duplicating linker library entries.
 
 ## Limitations / Troubleshooting
 

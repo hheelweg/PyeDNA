@@ -70,12 +70,12 @@ type = "double_helix"
 
 [[attachments]]
 dye = "CY3"
-linker = "CK"
+linker = "C3"
 residue = 10
 
 [[attachments]]
 dye = "CY5"
-linker = "ZK"
+linker = "DE"
 residue = 11
 
 [forcefield]
@@ -116,7 +116,7 @@ The DNA-input portion is functional but may be streamlined further in the future
 
 PyeDNA converts each attachment into an internal dye placement named `<dye>_<linker>` with one site.
 
-For the DFT-refitted cyanine dyes (`CY3` and `CY5`), keep `attachments = "gaff2"` and pair `CY3` with `CK` and `CY5` with `ZK` (their custom `y*`/`z*` atom types and `.atc`/`.leap`/`.frcmod` files are loaded automatically on top of GAFF2, and mismatched linkers are rejected). For the stock GAFF2 Cy3/Cy5 parameters, use `C3G` and `C5G` with stock linkers such as `C3`, `C6`, or `DE`.
+For the DFT-refitted cyanine dyes (`CY3` and `CY5`), keep `attachments = "gaff2"` and pair them directly with any stock `-CH2-` linker (`C3`, `C6`, `DE`, etc.). PyeDNA automatically loads their `.atc`/`.leap`/`.frcmod` files and retypes the linker boundary `-CH2-` atoms (`c3`→`yk`/`zk`, `hc`→`hx`) per attachment during dye-linker assembly and MD preparation; stock GAFF2 Cy3/Cy5 are available as `C3G` and `C5G`.
 
 
 ### Legacy `[[dyes]]`

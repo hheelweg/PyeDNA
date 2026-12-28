@@ -21,6 +21,14 @@ class AmberAtomMapping:
 
 
 @dataclass(frozen=True)
+class LinkerAtomTypeOverride:
+    resname: str
+    resid: int
+    atom: str
+    type: str
+
+
+@dataclass(frozen=True)
 class DyeDefinition:
     name: str
     directory: Path
@@ -29,6 +37,7 @@ class DyeDefinition:
     frcmods: list[Path]
     attach: Optional[Path]
     attachment: Optional[dict[str, AttachmentAtom]] = None
+    linker_type_overrides: tuple[LinkerAtomTypeOverride, ...] = ()
 
     @classmethod
     def from_library(cls, name, dye_dir, dye_forcefield="gaff2"):
@@ -86,6 +95,17 @@ class DyeDefinition:
         if missing:
             raise FileNotFoundError(f"{name}: missing generated dye files: {missing}")
 
+        linker_type_overrides = tuple(
+            LinkerAtomTypeOverride(
+                resname=resname,
+                resid=resid,
+                atom=atom,
+                type=atom_type,
+            )
+            for resname, resid, atom, atom_type
+            in getattr(dyelnk, "linker_type_overrides", ())
+        )
+
         return cls(
             name=name,
             directory=workdir,
@@ -94,6 +114,7 @@ class DyeDefinition:
             frcmods=frcmods,
             attach=None,
             attachment=attachment,
+            linker_type_overrides=linker_type_overrides,
         )
 
 

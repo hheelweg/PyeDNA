@@ -1,0 +1,8 @@
+# Boundary atom-type retyping applied to -CH2- linkers attached to refitted CY3.
+[connect_atom]
+from_type = "c3"
+to_type = "yk"
+
+[connect_hydrogens]
+from_type = "hc"
+to_type = "hx"

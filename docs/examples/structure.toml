@@ -13,12 +13,12 @@ type = "double_helix"
 # Each attachment replaces one DNA residue with dye + two linker residues.
 [[attachments]]
 dye = "CY3"
-linker = "CK"
+linker = "C3"
 residue = 10
 
 [[attachments]]
 dye = "CY5"
-linker = "ZK"
+linker = "DE"
 residue = 11
 # ============================================================
 
