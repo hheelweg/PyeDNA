@@ -70,7 +70,7 @@ type = "double_helix"
 
 [[attachments]]
 dye = "CY3"
-linker = "PP"
+linker = "C3"
 residue = 10
 
 [[attachments]]
@@ -115,6 +115,8 @@ The DNA-input portion is functional but may be streamlined further in the future
 | `residue` | required | none | DNA residue index to replace with the dye-linker component. |
 
 PyeDNA converts each attachment into an internal dye placement named `<dye>_<linker>` with one site.
+
+For the DFT-refitted cyanine dyes (`CY3` and `CY5`), keep `attachments = "gaff2"` and pair them directly with any stock `-CH2-` linker (`C3`, `C6`, `DE`, etc.). PyeDNA automatically loads their `.atc`/`.leap`/`.frcmod` files and retypes the linker boundary `-CH2-` atoms (`c3`→`yk`/`zk`, `hc`→`hx`) per attachment during dye-linker assembly and MD preparation; stock GAFF2 Cy3/Cy5 are available as `C3G` and `C5G`.
 
 
 ### Legacy `[[dyes]]`

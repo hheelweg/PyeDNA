@@ -1,58 +1,163 @@
-Remark line goes here
+Cy5 core, refit force field: own atom types; bonds, angles, chain / ring / rotor torsions and N impropers fitted to COACH/def2-TZVPD and UMA; remaining torsions GAFF2 (parmchk2)
 MASS
-c5 12.010        0.878               same as c3 
+z3 12.010   0.360      same as ca
+z7 12.010   0.360      same as ca
+zb 12.010   0.360      same as ca
+zc 12.010   0.360      same as ca
+zi 12.010   0.360      same as ca
+zk 12.010   0.878      same as c3
+zm 12.010   0.360      same as ca
+zn 14.010   0.530      same as na
+zq 12.010   0.360      same as c5
 
 BOND
-c3-c5  300.90   1.538       same as c3-c3, penalty score=  0.0
-c5-ca  321.00   1.516       same as c3-ca, penalty score=  0.0
-c5-ce  320.70   1.516       same as c3-ce, penalty score=  0.0
-c2-c5  326.80   1.510       same as c2-c3, penalty score=  0.0
+c3-zq    201.24    1.5300    Seminario, n=12, shifted, shifted, shifted
+ca-z3    413.73    1.3721    Seminario, n=6, shifted, shifted, shifted
+ca-z7    400.39    1.3718    Seminario, n=6, shifted, shifted, shifted
+ha-zc    374.01    1.0858    Seminario, n=3, shifted, shifted, shifted
+ha-zi    377.18    1.0907    Seminario, n=6, shifted, shifted, shifted
+ha-zm    378.11    1.0843    Seminario, n=6, shifted, shifted, shifted
+hx-zk    363.33    1.0917    Seminario, n=18, shifted, shifted, shifted
+z3-z7    367.51    1.3825    Seminario, n=6, shifted, shifted, shifted
+z3-zq    224.66    1.5185    Seminario, n=6, shifted, shifted, shifted
+z7-zn    268.07    1.4065    Seminario, n=6, shifted, shifted, shifted
+zb-zm    371.97    1.3612    Seminario, n=6, shifted, shifted, shifted
+zb-zn    402.66    1.3186    Seminario, n=6, shifted, shifted, shifted
+zb-zq    195.13    1.5059    Seminario, n=6, shifted, shifted, shifted
+zc-zi    393.86    1.3859    Seminario, n=6, shifted, shifted, shifted
+zi-zm    383.32    1.3846    Seminario, n=6, shifted, shifted, shifted
+zk-zn    262.83    1.4443    Seminario, n=6, shifted, shifted, shifted
+c3-zk  228.89   1.535       same as c3-c3, penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
 
-ANGLE
-c3-c5-c3   62.900     111.510   same as c3-c3-c3, penalty score=  0.0
-c3-c5-ca   63.100     112.070   same as c3-c3-ca, penalty score=  0.0
-c3-c5-ce   63.500     110.920   same as c3-c3-ce, penalty score=  0.0
-c5-c3-hc   46.300     109.800   same as c3-c3-hc, penalty score=  0.0
-c5-ca-ca   63.500     120.770   same as c3-ca-ca, penalty score=  0.0
-c5-ce-nh   65.600     119.560   same as c3-ce-nh, penalty score=  0.0
-c5-ce-ce   63.400     117.120   same as c3-ce-ce, penalty score=  0.0
-ca-c5-ce   63.600     112.210   same as ca-c3-ce, penalty score=  0.0
-c5-c2-ce   64.000     123.150   same as c3-c2-ce, penalty score=  0.0
-c2-c5-c3   63.400     111.560   same as c2-c3-c3, penalty score=  0.0
-c2-c5-ca   63.600     112.490   same as c2-c3-ca, penalty score=  0.0
-c5-c2-nh   66.700     116.210   same as c3-c2-nh, penalty score=  0.0
+ANGL
+c3-zq-c3     84.62   111.580    Seminario, n=6, shifted, shifted, shifted
+c3-zq-z3    112.87   111.541    Seminario, n=12, shifted, shifted, shifted
+c3-zq-zb    113.62   109.516    Seminario, n=12, shifted, shifted, shifted
+ca-ca-z3    101.26   117.920    Seminario, n=6, shifted, shifted, shifted
+ca-ca-z7     97.24   116.918    Seminario, n=6, shifted, shifted, shifted
+ca-z3-z7     97.52   119.064    Seminario, n=6, shifted, shifted, shifted
+ca-z3-zq     89.05   130.896    Seminario, n=6, shifted, shifted, shifted
+ca-z7-z3    116.97   123.026    Seminario, n=6, shifted, shifted, shifted
+ca-z7-zn     99.10   129.028    Seminario, n=6, shifted, shifted, shifted
+ha-ca-z3     33.84   121.787    Seminario, n=6, shifted, shifted, shifted
+ha-ca-z7     33.48   122.689    Seminario, n=6, shifted, shifted, shifted
+ha-zc-zi     30.73   120.206    Seminario, n=6, shifted, shifted, shifted
+ha-zi-zc     32.05   118.100    Seminario, n=6, shifted, shifted, shifted
+ha-zi-zm     31.81   115.711    Seminario, n=6, shifted, shifted, shifted
+ha-zm-zb     30.56   117.614    Seminario, n=6, shifted, shifted, shifted
+ha-zm-zi     30.41   122.038    Seminario, n=6, shifted, shifted, shifted
+hc-c3-zq     48.97   108.779    Seminario, n=36, shifted, shifted, shifted
+hx-zk-hx     37.28   108.336    Seminario, n=18, shifted, shifted, shifted
+hx-zk-zn     60.13   109.614    Seminario, n=18, shifted, shifted, shifted
+z3-z7-zn     95.06   107.948    Seminario, n=6, shifted, shifted, shifted
+z3-zq-zb    120.33   102.201    Seminario, n=6, shifted, shifted, shifted
+z7-z3-zq     82.19   110.039    Seminario, n=6, shifted, shifted, shifted
+z7-zn-zb     84.24   109.807    Seminario, n=6, shifted, shifted, shifted
+z7-zn-zk     70.44   126.072    Seminario, n=6, shifted, shifted, shifted
+zb-zm-zi     84.14   120.272    Seminario, n=6, shifted, shifted, shifted
+zb-zn-zk     80.01   124.029    Seminario, n=6, shifted, shifted, shifted
+zc-zi-zm     84.16   126.165    Seminario, n=6, shifted, shifted, shifted
+zi-zc-zi     80.00   119.589    Seminario, n=3, shifted, shifted, shifted
+zm-zb-zn     87.10   123.374    Seminario, n=6, shifted, shifted, shifted
+zm-zb-zq     95.50   124.956    Seminario, n=6, shifted, shifted, shifted
+zn-zb-zq     82.31   111.669    Seminario, n=6, shifted, shifted, shifted
+c3-c3-zk   59.870     112.630   same as c3-c3-c3, penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+hc-c3-zk   43.270     109.680   same as c3-c3-hc, penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+c3-zk-hx   43.170     110.280   same as c3-c3-hx, penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+c3-zk-zn   65.000     112.630   same as c3-c3-na, penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
 
 DIHE
-hc-c3-c5-c3   1    0.160         0.000           3.000      same as hc-c3-c3-c3, penalty score=  0.0
-c3-c5-ca-ca   6    0.000         0.000           2.000      same as X -c3-ca-X , penalty score=  0.0
-c3-c5-ce-nh   6    0.000         0.000           3.000      same as X -c3-cc-X , penalty score=136.0
-c3-c5-ce-ce   6    0.000         0.000           3.000      same as X -c3-cc-X , penalty score=136.0
-hc-c3-c5-ca   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
-ca-c5-ce-nh   6    0.000         0.000           3.000      same as X -c3-cc-X , penalty score=136.0
-ca-c5-ce-ce   6    0.000         0.000           3.000      same as X -c3-cc-X , penalty score=136.0
-c5-ce-nh-ca   4    4.200       180.000           2.000      same as X -cc-nh-X , penalty score=136.0
-ce-ce-nh-ca   4    4.200       180.000           2.000      same as X -cc-nh-X , penalty score=136.0
-hc-c3-c5-ce   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
-ce-c5-ca-ca   6    0.000         0.000           2.000      same as X -c3-ca-X , penalty score=  0.0
-ce-c2-c5-c3   6    0.000         0.000           2.000      same as X -c2-c3-X , penalty score=  0.0
-ce-c2-c5-ca   6    0.000         0.000           2.000      same as X -c2-c3-X , penalty score=  0.0
-hc-c3-c5-c2   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
-c2-c5-ca-ca   6    0.000         0.000           2.000      same as X -c3-ca-X , penalty score=  0.0
-nh-c2-c5-c3   6    0.000         0.000           2.000      same as X -c2-c3-X , penalty score=  0.0
-nh-c2-c5-ca   6    0.000         0.000           2.000      same as X -c2-c3-X , penalty score=  0.0
+X -zb-zm-X    1    3.2171    180.0    2.0    Stage 4 fit to UMA
+zn-zb-zm-zi   1    0.7404      0.0   -1.0    Stage 4 fit to UMA
+zn-zb-zm-zi   1    3.2171    180.0    2.0    Stage 4 fit to UMA
+X -zm-zi-X    1    3.7238    180.0    2.0    Stage 4 fit to UMA
+zb-zm-zi-zc   1    1.3505    180.0   -1.0    Stage 4 fit to UMA
+zb-zm-zi-zc   1    3.7238    180.0   -2.0    Stage 4 fit to UMA
+zb-zm-zi-zc   1    0.4346    180.0    3.0    Stage 4 fit to UMA
+X -zi-zc-X    1    3.2631    180.0    2.0    Stage 4 fit to UMA
+zm-zi-zc-zi   1    0.4367      0.0   -1.0    Stage 4 fit to UMA
+zm-zi-zc-zi   1    3.2631    180.0    2.0    Stage 4 fit to UMA
+zn-zb-zm-ha   1    3.0734    180.0   -2.0    Stage 4 fit to UMA
+zn-zb-zm-ha   1    0.1482      0.0    3.0    Stage 4 fit to UMA
+zq-zb-zm-zi   1    0.2365    180.0   -1.0    Stage 4 fit to UMA
+zq-zb-zm-zi   1    2.6990    180.0    2.0    Stage 4 fit to UMA
+zq-zb-zm-ha   1    3.7036    180.0   -2.0    Stage 4 fit to UMA
+zq-zb-zm-ha   1    0.8881    180.0    3.0    Stage 4 fit to UMA
+zb-zm-zi-ha   1    0.6070    180.0   -1.0    Stage 4 fit to UMA
+zb-zm-zi-ha   1    3.7238    180.0   -2.0    Stage 4 fit to UMA
+zb-zm-zi-ha   1    1.9233    180.0    3.0    Stage 4 fit to UMA
+ha-zm-zi-zc   1    3.3012    180.0   -2.0    Stage 4 fit to UMA
+ha-zm-zi-zc   1    1.3620      0.0    3.0    Stage 4 fit to UMA
+ha-zm-zi-ha   1    3.7238    180.0   -2.0    Stage 4 fit to UMA
+ha-zm-zi-ha   1    1.2498    180.0    3.0    Stage 4 fit to UMA
+X -c3-zq-X    1    0.1954      0.0    3.0    Stage 4 fit to UMA
+z7-zn-zb-zm   1    2.9103    180.0    2.0    Stage 4 fit to UMA (zb-zn[ring])
+z7-zn-zb-zq   1    2.9103    180.0    2.0    Stage 4 fit to UMA (zb-zn[ring])
+zk-zn-zb-zm   1    3.6250    180.0    2.0    Stage 4 fit to UMA (zb-zn[nme])
+zk-zn-zb-zq   1    3.6250    180.0    2.0    Stage 4 fit to UMA (zb-zn[nme])
+ca-z7-zn-zb   1    3.6250    180.0    2.0    Stage 4 fit to UMA (z7-zn[ring])
+z3-z7-zn-zb   1    3.6250    180.0    2.0    Stage 4 fit to UMA (z7-zn[ring])
+ca-z7-zn-zk   1    1.3814    180.0    2.0    Stage 4 fit to UMA (z7-zn[nme])
+z3-z7-zn-zk   1    1.3814    180.0    2.0    Stage 4 fit to UMA (z7-zn[nme])
+z3-zq-zb-zm   1    0.5866    180.0    2.0    Stage 4 fit to UMA (zq-zb[noc3])
+z3-zq-zb-zn   1    0.5866    180.0    2.0    Stage 4 fit to UMA (zq-zb[noc3])
+ca-z3-zq-zb   1    3.6250    180.0    2.0    Stage 4 fit to UMA (zq-z3[noc3])
+z7-z3-zq-zb   1    3.6250    180.0    2.0    Stage 4 fit to UMA (zq-z3[noc3])
+hx-zk-zn-zb   1    0.0465    180.0   -3.0    Stage 4 fit to UMA
+hx-zk-zn-zb   1    0.0280    180.0    6.0    Stage 4 fit to UMA
+ca-z3-zq-c3   1    0.240       180.000           2.000      same as c3-c3-ca-ca, penalty score=  0.0
+z7-z3-zq-c3   1    0.240       180.000           2.000      same as c3-c3-ca-ca, penalty score=  0.0
+zn-zb-zq-c3   6    0.000         0.000           2.000      same as X -c3-ca-X , penalty score=  0.0
+zm-zb-zq-c3   1    0.240       180.000           2.000      same as c3-c3-ca-ca, penalty score=  0.0
+ca-ca-z3-zq   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ha-ca-z3-zq   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+zq-z3-z7-ca   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+zq-z3-z7-zn   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ca-z3-z7-ca   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ca-z3-z7-zn   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ca-ca-z7-z3   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ca-ca-z7-zn   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ca-ca-z3-z7   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ha-ca-z3-z7   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+hx-zk-zn-z7   6    0.000         0.000           2.000      same as X -c3-na-X , penalty score=  0.0
+ha-ca-z7-zn   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+ha-ca-z7-z3   4   14.500       180.000           2.000      same as X -ca-ca-X , penalty score=  0.0
+c3-zk-zn-zb   6    0.000         0.000           2.000      same as X -c3-na-X , penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+c3-zk-zn-z7   6    0.000         0.000           2.000      same as X -c3-na-X , penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+c3-c3-zk-hx   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+hc-c3-zk-hx   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+c3-c3-zk-zn   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+hc-c3-zk-zn   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0  (junction: parmchk2 analogy, gaff2.dat)
+c3-zq-c3-hc   1     0.195400      0.000    3.000      (explicit copy of the core model term)
+ca-ca-ca-z3   1     3.625000    180.000    2.000      (explicit copy of the core model term)
+ca-ca-ca-z7   1     3.625000    180.000    2.000      (explicit copy of the core model term)
+ha-ca-ca-z3   1     3.625000    180.000    2.000      (explicit copy of the core model term)
+ha-ca-ca-z7   1     3.625000    180.000    2.000      (explicit copy of the core model term)
+ha-zc-zi-ha   1     3.263100    180.000    2.000      (explicit copy of the core model term)
+ha-zc-zi-zm   1     3.263100    180.000    2.000      (explicit copy of the core model term)
+ha-zi-zc-zi   1     3.263100    180.000    2.000      (explicit copy of the core model term)
+hc-c3-zq-z3   1     0.195400      0.000    3.000      (explicit copy of the core model term)
+hc-c3-zq-zb   1     0.195400      0.000    3.000      (explicit copy of the core model term)
 
 IMPROPER
-c5-ca-ca-ca         1.1          180.0         2.0          Same as c3-ca-ca-ca, penalty score=  0.0)
+z7-zb-zn-zk        -0.0000    180.0    2.0    Stage 4 fit to UMA
+zm-zn-zb-zq         5.1765    180.0    2.0    Stage 4 fit to UMA
+ca-z7-z3-zq         1.1          180.0         2.0          Same as c3-ca-ca-ca, penalty score=  0.0)
+ca-ha-ca-z3         1.1          180.0         2.0          Same as X -X -ca-ha, penalty score=  6.0 (use general term))
 ca-ca-ca-ha         1.1          180.0         2.0          Using general improper torsional angle  X- X-ca-ha, penalty score=  6.0)
-ca-ca-ca-nh         1.1          180.0         2.0          Using the default value
-c5-ce-ce-nh         1.1          180.0         2.0          Using the default value
-ce-cf-ce-ha         1.1          180.0         2.0          Same as ca-ca-ca-ha, penalty score=369.6)
-ce-cf-cf-ha         1.1          180.0         2.0          Same as ce-cf-ce-ha, penalty score=224.0)
-c2-ce-ce-ha         1.1          180.0         2.0          Same as ce-cf-ce-ha, penalty score= 21.9)
-c5-ce-c2-nh         1.1          180.0         2.0          Same as c2-c3-c2-na, penalty score= 47.1)
+ca-ha-ca-z7         1.1          180.0         2.0          Same as ca-ca-ca-ha, penalty score=  0.0)
+ca-z3-z7-zn         1.1          180.0         2.0          Using the default value
+ha-zb-zm-zi         1.1          180.0         2.0          Same as ca-ca-ca-ha, penalty score=  0.0)
+ha-zc-zi-zm         1.1          180.0         2.0          Same as ca-ca-ca-ha, penalty score=  0.0)
+ha-zi-zc-zi         1.1          180.0         2.0          Same as ca-ca-ca-ha, penalty score=  0.0)
 
 NONBON
-  c5          1.9080  0.1094             same as c3 
-
-
-
+  z3          1.8606  0.0988             same as ca
+  z7          1.8606  0.0988             same as ca
+  zb          1.8606  0.0988             same as ca
+  zc          1.8606  0.0988             same as ca
+  zi          1.8606  0.0988             same as ca
+  zk          1.9069  0.1078             same as c3
+  zm          1.8606  0.0988             same as ca
+  zn          1.7992  0.2042             same as na
+  zq          1.9069  0.1078             same as c5

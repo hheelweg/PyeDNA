@@ -1,6 +1,6 @@
 [dyelnk]
 # Existing library components to combine.
-dye = "CY3"
+dye = "C3G"
 linker = "DE"
 # Library force-field folders to resolve.
 dye_forcefield = "gaff2"

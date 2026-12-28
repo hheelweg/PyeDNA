@@ -1,0 +1,11 @@
+addAtomTypes {
+  { "z3" "C" "sp2" }
+  { "z7" "C" "sp2" }
+  { "zb" "C" "sp2" }
+  { "zc" "C" "sp2" }
+  { "zi" "C" "sp2" }
+  { "zk" "C" "sp3" }
+  { "zm" "C" "sp2" }
+  { "zn" "N" "sp2" }
+  { "zq" "C" "sp3" }
+}

@@ -12,8 +12,10 @@ These entries show the expected layout for reusable dye and linker components. T
 
 | Code | Structure | Description | Attachment sites |
 | --- | --- | --- | --- |
-| `CY3` | <img src="libraries/dye_lib/CY3/CY3.png" alt="CY3 structure" width="160"> | Dye library entry with GAFF2 MOL2/FRCMOD files. | `N1`, `N2` |
-| `CY5` | <img src="libraries/dye_lib/CY5/CY5.png" alt="CY5 structure" width="160"> | Dye library entry with GAFF2 MOL2/FRCMOD files. | `N1`, `N2` |
+| `CY3` | <img src="libraries/dye_lib/CY3/CY3.png" alt="CY3 structure" width="160"> | DFT-refitted Cy3 dye with custom `y*` atom types (`.atc`/`.leap`/`.linker_types.toml`/`.frcmod`). Works with stock `-CH2-` linkers (`C3`, `C6`, `DE`). | `N1`, `N2` |
+| `CY5` | <img src="libraries/dye_lib/CY5/CY5.png" alt="CY5 structure" width="160"> | DFT-refitted Cy5 dye with custom `z*` atom types (`.atc`/`.leap`/`.linker_types.toml`/`.frcmod`). Works with stock `-CH2-` linkers (`C3`, `C6`, `DE`). | `N1`, `N2` |
+| `C3G` | <img src="libraries/dye_lib/C3G/C3G.png" alt="C3G structure" width="160"> | Stock GAFF2 Cy3 dye library entry (MOL2/FRCMOD). | `N1`, `N2` |
+| `C5G` | <img src="libraries/dye_lib/C5G/C5G.png" alt="C5G structure" width="160"> | Stock GAFF2 Cy5 dye library entry (MOL2/FRCMOD). | `N1`, `N2` |
 | `PDI` | <img src="libraries/dye_lib/PDI/PDI.png" alt="PDI structure" width="160"> | Dye library entry with GAFF2 MOL2/FRCMOD files. | `N1`, `N2` |
 | `SQA` | <img src="libraries/dye_lib/SQA/SQA.png" alt="SQA structure" width="160"> | Dye library entry with GAFF2 MOL2/FRCMOD files. | `N2`, `N1` |
 

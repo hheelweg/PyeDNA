@@ -29,13 +29,13 @@ The molecular order in the assembled component is 5' linker, dye, then 3' linker
 
 ```toml
 [dyelnk]
-dye = "CY3"
+dye = "C3G"
 linker = "DE"
 dye_forcefield = "gaff2"
 dna_forcefield = "OL24"
 ```
 
-This example uses the `CY3` dye and `DE` linker names from the sample `create_dye` and `create_linker` configurations. The corresponding component files must already exist in `libraries.dye_dir` and `libraries.linker_dir`.
+This example uses the stock GAFF2 `C3G` dye and `DE` linker names from the sample `create_dye` and `create_linker` configurations. The DFT-refitted `CY3` and `CY5` dyes also work directly with stock `-CH2-` linkers (`C3`, `C6`, `DE`). The corresponding component files must already exist in `libraries.dye_dir` and `libraries.linker_dir`.
 
 ## Configuration Reference
 
@@ -76,6 +76,10 @@ On HPC systems, scheduler scripts may wrap this CLI command.
 ## Common Modifications Or Advanced Options
 
 The public TOML interface currently exposes only component names and force-field identifiers. Linker conformer count is an internal default in the called Python method.
+
+## Automatic Linker Retyping for Refitted `CY3` / `CY5`
+
+Refitted dyes with custom atom types (`CY3`, `CY5`) ship an optional `<dye>.linker_types.toml` next to `<dye>.mol2` that maps the linker's dye-attaching `-CH2-` (`c3` → `yk`/`zk`, bonded `hc` → `hx`). During dye-linker assembly and MD preparation, PyeDNA validates that the linker attaches via a `c3` carbon with `hc` hydrogens and applies the retyping automatically per attachment — so `C3`, `C6`, `DE`, and any future `-CH2-` linker work directly with `CY3` and `CY5` without duplicating linker library entries.
 
 ## Limitations / Troubleshooting
 

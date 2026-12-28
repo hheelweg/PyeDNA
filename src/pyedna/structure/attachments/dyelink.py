@@ -1,5 +1,6 @@
 """Load, validate and assemble dye/linker templates."""
 
+import re
 import subprocess
 import warnings
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from scipy.spatial.transform import Rotation
 
 from pyedna.config import (
     DEFAULT_DNA_FORCEFIELD,
+    amber_data_path,
     amber_environment,
     amber_executable,
     get_config,
@@ -113,6 +115,218 @@ def tleap_source(forcefield, family):
     return f"leaprc.{value}"
 
 
+def dye_library_leap(dye_mol2):
+    """Text of the optional <dye>.leap file next to the dye MOL2 (e.g. addAtomTypes), else ''."""
+    leap = Path(dye_mol2).with_suffix(".leap")
+    return leap.read_text() if leap.exists() else ""
+
+
+def dye_library_extra_args(dye_mol2):
+    """parmchk2 arguments for an optional <dye>.atc atom-type correspondence file."""
+    atc = Path(dye_mol2).with_suffix(".atc")
+    return ["-atc", str(atc.resolve())] if atc.exists() else []
+
+
+def _atc_atom_types(atc_path):
+    """Return custom atom types declared via PARM lines in an .atc file."""
+    types = set()
+    for line in Path(atc_path).read_text().splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        parts = stripped.split()
+        if parts[0].upper() == "PARM" and len(parts) >= 2:
+            types.add(parts[1])
+    return types
+
+
+def _mol2_atom_types(path):
+    """Return atom-name -> atom-type mapping from a MOL2 file."""
+    mapping = {}
+    in_atoms = False
+    for line in Path(path).read_text().splitlines():
+        stripped = line.strip()
+        if stripped.startswith("@<TRIPOS>"):
+            in_atoms = stripped == "@<TRIPOS>ATOM"
+            continue
+        if in_atoms and stripped:
+            parts = stripped.split()
+            if len(parts) >= 6:
+                mapping[parts[1]] = parts[5]
+    return mapping
+
+
+def _mol2_atoms_and_bonds(path):
+    """Return (atoms_by_id, bonds_by_id) from a MOL2 file."""
+    atoms = {}
+    bonds = {}
+    section = None
+    for line in Path(path).read_text().splitlines():
+        stripped = line.strip()
+        if stripped.startswith("@<TRIPOS>"):
+            section = stripped
+            continue
+        if not stripped:
+            continue
+        parts = stripped.split()
+        if section == "@<TRIPOS>ATOM" and len(parts) >= 6:
+            atom_id = int(parts[0])
+            atoms[atom_id] = (parts[1], parts[5])
+            bonds.setdefault(atom_id, [])
+        elif section == "@<TRIPOS>BOND" and len(parts) >= 3:
+            a1, a2 = int(parts[1]), int(parts[2])
+            bonds.setdefault(a1, []).append(a2)
+            bonds.setdefault(a2, []).append(a1)
+    return atoms, bonds
+
+
+def _load_linker_type_rules(dye_mol2):
+    """Load optional <dye>.linker_types.toml next to dye_mol2, or return None."""
+    rules_path = Path(dye_mol2).with_suffix(".linker_types.toml")
+    if not rules_path.exists():
+        return None
+    with rules_path.open("rb") as handle:
+        data = tomllib.load(handle)
+
+    try:
+        connect_atom = data["connect_atom"]
+        atom_from = str(connect_atom["from_type"]).strip()
+        atom_to = str(connect_atom["to_type"]).strip()
+    except KeyError as exc:
+        raise ValueError(
+            f"{rules_path}: missing [connect_atom] field {exc}"
+        ) from exc
+
+    h_section = data.get("connect_hydrogens")
+    if h_section is not None:
+        try:
+            h_from = str(h_section["from_type"]).strip()
+            h_to = str(h_section["to_type"]).strip()
+        except KeyError as exc:
+            raise ValueError(
+                f"{rules_path}: missing [connect_hydrogens] field {exc}"
+            ) from exc
+    else:
+        h_from = h_to = None
+
+    atc_path = Path(dye_mol2).with_suffix(".atc")
+    atc_types = _atc_atom_types(atc_path) if atc_path.exists() else set()
+    for target in (atom_to, h_to):
+        if target and not _element_from_gaff(target) and target not in atc_types:
+            raise ValueError(
+                f"{rules_path}: target atom type {target!r} is neither a GAFF2 type "
+                f"nor declared in {atc_path.name}"
+            )
+
+    return {
+        "path": rules_path,
+        "atom_from": atom_from,
+        "atom_to": atom_to,
+        "h_from": h_from,
+        "h_to": h_to,
+    }
+
+
+def _compute_linker_type_overrides(
+    dye,
+    linker,
+    dye_mol2,
+    linker3_mol2,
+    linker5_mol2,
+    linker3_5connect,
+    linker5_3connect,
+):
+    """Validate dye-linker atom-type compatibility and return per-atom retyping overrides.
+
+    Returns a tuple of (resname, original_resid, atom_name, new_type) entries
+    (original_resid=1 for linker5, 3 for linker3).
+    """
+    rules = _load_linker_type_rules(dye_mol2)
+    atc_path = Path(dye_mol2).with_suffix(".atc")
+
+    if rules is not None:
+        overrides = []
+        for mol2_path, orig_resid, connect_name in (
+            (linker5_mol2, 1, linker5_3connect),
+            (linker3_mol2, 3, linker3_5connect),
+        ):
+            resname = _mol2_resname(mol2_path)
+            atoms, bonds = _mol2_atoms_and_bonds(mol2_path)
+            matches = [aid for aid, (name, _) in atoms.items() if name == connect_name]
+            if len(matches) != 1:
+                raise ValueError(
+                    f"{mol2_path}: expected one connecting atom {connect_name!r}, "
+                    f"found {len(matches)}"
+                )
+            cid = matches[0]
+            _, ctype = atoms[cid]
+            if ctype != rules["atom_from"]:
+                raise ValueError(
+                    f"Dye {dye!r} ({rules['path'].name}) expects linker {linker!r} "
+                    f"connecting atom {connect_name!r} in {mol2_path.name} to have "
+                    f"atom type {rules['atom_from']!r}, found {ctype!r}."
+                )
+            overrides.append((resname, orig_resid, connect_name, rules["atom_to"]))
+
+            if rules["h_from"] is not None:
+                bonded_h = []
+                for nid in bonds.get(cid, ()):
+                    n_name, n_type = atoms[nid]
+                    elem = _element_from_gaff(n_type) or _element_from_name(n_name)
+                    if elem == "H":
+                        bonded_h.append((n_name, n_type))
+                if not bonded_h:
+                    raise ValueError(
+                        f"Dye {dye!r} ({rules['path'].name}) expects linker {linker!r} "
+                        f"connecting atom {connect_name!r} in {mol2_path.name} to have "
+                        f"bonded {rules['h_from']!r} hydrogens, found none."
+                    )
+                bad_h = [
+                    (n_name, n_type)
+                    for n_name, n_type in bonded_h
+                    if n_type != rules["h_from"]
+                ]
+                if bad_h:
+                    raise ValueError(
+                        f"Dye {dye!r} ({rules['path'].name}) expects hydrogens on "
+                        f"linker {linker!r} atom {connect_name!r} in {mol2_path.name} "
+                        f"to have atom type {rules['h_from']!r}, found {bad_h}."
+                    )
+                for h_name, _ in bonded_h:
+                    overrides.append((resname, orig_resid, h_name, rules["h_to"]))
+        return tuple(overrides)
+
+    l3_type = _mol2_atom_types(linker3_mol2).get(linker3_5connect)
+    l5_type = _mol2_atom_types(linker5_mol2).get(linker5_3connect)
+
+    if not atc_path.exists():
+        custom_linker_types = sorted(
+            {t for t in (l3_type, l5_type) if t and not _element_from_gaff(t)}
+        )
+        if custom_linker_types:
+            raise ValueError(
+                f"Linker {linker!r} uses custom non-GAFF atom type(s) "
+                f"{', '.join(repr(t) for t in custom_linker_types)}, which are not "
+                f"defined by stock dye {dye!r}. Pair {dye!r} with a standard GAFF2 "
+                f"linker (e.g. 'C3', 'C6', 'DE')."
+            )
+        return ()
+
+    atc_types = _atc_atom_types(atc_path)
+    if not atc_types:
+        return ()
+
+    bad_types = sorted({t for t in (l3_type, l5_type) if t not in atc_types})
+    if bad_types:
+        raise ValueError(
+            f"Refitted dye {dye!r} uses custom atom types defined in {atc_path.name} "
+            f"({', '.join(sorted(atc_types))}), but linker {linker!r} connects via "
+            f"atom type(s) {', '.join(repr(t) for t in bad_types)} and no "
+            f"{Path(dye_mol2).with_suffix('.linker_types.toml').name} retyping rule exists."
+        )
+    return ()
+
+
 def resolve_connect_frcmod(lnk_root, linker_forcefield, dna_forcefield):
     """Return shared DNA-linker compatibility parameters for a forcefield pair."""
     connect_dir = Path(lnk_root) / "connect" / linker_forcefield / dna_forcefield
@@ -139,12 +353,18 @@ def resolve_connect_frcmod(lnk_root, linker_forcefield, dna_forcefield):
 
 def _element_from_gaff(atom_type):
     """Infer chemical element from an Amber/GAFF atom type."""
-    atom_type = atom_type.lower()
+    atom_type = str(atom_type).strip().lower()
+    if not atom_type:
+        return ""
 
     if atom_type.startswith("cl"):
         return "Cl"
     if atom_type.startswith("br"):
         return "Br"
+    if atom_type.startswith("si"):
+        return "Si"
+    if atom_type.startswith("se"):
+        return "Se"
 
     return {
         "c": "C",
@@ -158,6 +378,20 @@ def _element_from_gaff(atom_type):
     }.get(atom_type[0], "")
 
 
+def _element_from_name(atom_name):
+    """Infer chemical element from leading letters of an atom name (fallback for custom types)."""
+    match = re.match(r"^[A-Za-z]+", str(atom_name).strip())
+    if not match:
+        return ""
+    letters = match.group(0)
+    if len(letters) >= 2:
+        two = letters[:2].capitalize()
+        if two in {"Cl", "Br", "Si", "Se"}:
+            return two
+    one = letters[0].upper()
+    return one if one in {"C", "H", "N", "O", "P", "S", "F", "I", "B"} else ""
+
+
 def _load_mol2(path):
     """Load a MOL2 template and normalize element metadata."""
     with warnings.catch_warnings():
@@ -165,7 +399,10 @@ def _load_mol2(path):
         warnings.filterwarnings("ignore", message="Failed to guess the mass.*")
         u = mda.Universe(str(path))
 
-    elements = [_element_from_gaff(atom_type) for atom_type in u.atoms.types]
+    elements = [
+        _element_from_gaff(atom_type) or _element_from_name(name)
+        for atom_type, name in zip(u.atoms.types, u.atoms.names)
+    ]
     u.add_TopologyAttr("elements", elements)
 
     return u
@@ -252,7 +489,11 @@ def _rotate_about_axis(coords, origin, axis, angle_deg):
 
 def _element(atom):
     """Return a normalized element symbol for an MDAnalysis atom."""
-    element = getattr(atom, "element", "") or _element_from_gaff(atom.type)
+    element = (
+        getattr(atom, "element", "")
+        or _element_from_gaff(atom.type)
+        or _element_from_name(atom.name)
+    )
     if not element:
         raise ValueError(f"Cannot determine element for atom {atom.name}")
     return element[0].upper() + element[1:].lower()
@@ -738,7 +979,7 @@ def _write_combined_pdb(dye, linker3, linker5, output_file):
             element = (
                 atom.element
                 if atom.element
-                else _element_from_gaff(atom.type)
+                else (_element_from_gaff(atom.type) or _element_from_name(atom.name))
             )
 
             lines.append(
@@ -779,6 +1020,8 @@ class DyeLinkerConfig:
 
     linker5_3connect: str
     linker5_5connect: str
+
+    linker_type_overrides: tuple[tuple[str, int, str, str], ...] = ()
 
     @classmethod
     def from_file(cls, path):
@@ -868,6 +1111,16 @@ class DyeLinkerConfig:
             {"3CONNECT": 1, "5CONNECT": 1},
         )
 
+        linker_type_overrides = _compute_linker_type_overrides(
+            dye=dye,
+            linker=linker,
+            dye_mol2=dye_mol2,
+            linker3_mol2=linker3_mol2,
+            linker5_mol2=linker5_mol2,
+            linker3_5connect=linker3_data["5CONNECT"][0],
+            linker5_3connect=linker5_data["3CONNECT"][0],
+        )
+
         return cls(
             dye=dye,
             linker=linker,
@@ -885,6 +1138,7 @@ class DyeLinkerConfig:
             linker3_5connect=linker3_data["5CONNECT"][0],
             linker5_3connect=linker5_data["3CONNECT"][0],
             linker5_5connect=linker5_data["5CONNECT"][0],
+            linker_type_overrides=linker_type_overrides,
         )
 
     @property
@@ -974,13 +1228,23 @@ class DyeLinkerConfig:
 
         validate_mol2_geometry(mol2_file)
 
+        ff = self.dye_forcefield.lower()
+        parmchk_ff = {"gaff": "1", "gaff2": "2"}.get(ff, self.dye_forcefield)
+        parm_args = (
+            ["-p", str(amber_data_path("dat", "leap", "parm", f"{ff}.dat"))]
+            if ff in {"gaff", "gaff2"}
+            else []
+        )
+
         result = subprocess.run(
             [
                 str(amber_executable("parmchk2")),
                 "-i", str(mol2_file),
                 "-f", "mol2",
                 "-o", str(output_file),
-                "-s", self.dye_forcefield,
+                "-s", parmchk_ff,
+                *parm_args,
+                *dye_library_extra_args(self.dye_mol2),
             ],
             cwd=workdir,
             text=True,
@@ -1070,8 +1334,19 @@ class DyeLinkerConfig:
 
         dye3_atom, dye5_atom = self.dye_linker_atoms
 
-        text = f"""source {tleap_source(self.dye_forcefield, "small")}
+        override_lines = "\n".join(
+            f"set {resname}.1.{atom} type {atom_type}"
+            for resname, _, atom, atom_type in self.linker_type_overrides
+        )
+        override_block = f"\n{override_lines}\n" if override_lines else ""
 
+        # When custom linker retyping is active, beta-atom junction angles/dihedrals
+        # (e.g. yk-c3-os in DE) are filled by parmchk2 in the next step, so skip
+        # premature `check dyelnk` before linked.frcmod exists.
+        check_line = "" if self.linker_type_overrides else "check dyelnk\n"
+
+        text = f"""source {tleap_source(self.dye_forcefield, "small")}
+{dye_library_leap(self.dye_mol2)}
 loadAmberParams "{frc3}"
 loadAmberParams "{frc5}"
 loadAmberParams "{frcd}"
@@ -1079,15 +1354,14 @@ loadAmberParams "{frc_connect}"
 
 {res3} = loadMol2 "{self.linker3_mol2}"
 {res5} = loadMol2 "{self.linker5_mol2}"
-{resd} = loadMol2 "{self.dye_mol2}"
+{resd} = loadMol2 "{self.dye_mol2}"{override_block}
 
 dyelnk = loadPdb "{assembled_pdb}"
 
 bond dyelnk.1.{self.linker5_3connect} dyelnk.2.{dye5_atom}
 bond dyelnk.2.{dye3_atom} dyelnk.3.{self.linker3_5connect}
 
-check dyelnk
-charge dyelnk
+{check_line}charge dyelnk
 
 saveMol2 dyelnk "{mol2_output}" 1
 

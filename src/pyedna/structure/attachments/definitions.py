@@ -21,6 +21,14 @@ class AmberAtomMapping:
 
 
 @dataclass(frozen=True)
+class LinkerAtomTypeOverride:
+    resname: str
+    resid: int
+    atom: str
+    type: str
+
+
+@dataclass(frozen=True)
 class DyeDefinition:
     name: str
     directory: Path
@@ -29,6 +37,7 @@ class DyeDefinition:
     frcmods: list[Path]
     attach: Optional[Path]
     attachment: Optional[dict[str, AttachmentAtom]] = None
+    linker_type_overrides: tuple[LinkerAtomTypeOverride, ...] = ()
 
     @classmethod
     def from_library(cls, name, dye_dir, dye_forcefield="gaff2"):
@@ -65,6 +74,16 @@ class DyeDefinition:
         frcmods = [path.with_suffix(".frcmod") for path in mol2_templates]
         frcmods.append(dyelnk.linker_connect_frcmod)
         frcmods.append(linked_frcmod)
+        if dyelnk.dye_mol2.with_suffix(".atc").exists():
+            # Dye with its own (non-GAFF) atom types: load parmchk2 guesses of the
+            # linked MOL2 first so fitted terms in the dye frcmod (loaded last)
+            # take precedence in tleap.
+            dye_frcmod = dyelnk.dye_mol2.with_suffix(".frcmod")
+            frcmods = (
+                [linked_frcmod]
+                + [f for f in frcmods if f not in (linked_frcmod, dye_frcmod)]
+                + [dye_frcmod]
+            )
         attachment = {
             end: AttachmentAtom(resname=resname, resid=resid, atom=atom)
             for end, (resname, resid, atom)
@@ -76,6 +95,17 @@ class DyeDefinition:
         if missing:
             raise FileNotFoundError(f"{name}: missing generated dye files: {missing}")
 
+        linker_type_overrides = tuple(
+            LinkerAtomTypeOverride(
+                resname=resname,
+                resid=resid,
+                atom=atom,
+                type=atom_type,
+            )
+            for resname, resid, atom, atom_type
+            in getattr(dyelnk, "linker_type_overrides", ())
+        )
+
         return cls(
             name=name,
             directory=workdir,
@@ -84,6 +114,7 @@ class DyeDefinition:
             frcmods=frcmods,
             attach=None,
             attachment=attachment,
+            linker_type_overrides=linker_type_overrides,
         )
 
 

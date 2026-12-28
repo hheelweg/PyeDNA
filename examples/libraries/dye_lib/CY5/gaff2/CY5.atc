@@ -1,0 +1,24 @@
+# parmchk2 atom-type correspondence for the Cy5 core types.
+# Analogues as for the Cy3 types, plus zi (inner methine C13/C15).
+# zq: c5 has no torsions in gaff2.dat, so c3 is listed as well (as stock parmchk2 does for c5).
+# Used only to guess terms that are not fitted.
+#   atomtype    improper_flag group_id  mass    equivalent_flag  atomic_num
+PARM	zn	1		0	14.01	0	7
+EQUA	na
+PARM	zb	1		0	12.01	0	6
+EQUA	ca
+PARM	zm	1		0	12.01	0	6
+EQUA	ca
+PARM	zi	1		0	12.01	0	6
+EQUA	ca
+PARM	zc	1		0	12.01	0	6
+EQUA	ca
+PARM	z3	1		0	12.01	0	6
+EQUA	ca
+PARM	z7	1		0	12.01	0	6
+EQUA	ca
+PARM	zq	0		3	12.01	0	6
+EQUA	c5
+EQUA	c3
+PARM	zk	0		3	12.01	0	6
+EQUA	c3
